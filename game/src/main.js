@@ -1,0 +1,1042 @@
+// main.js — Lantern River game shell: screen router (menu, map, combat,
+// reward, shop, shrine, event, summary), mouse + keyboard input, and the
+// deterministic ?shot= staging used for the entry screenshots.
+
+import { createRng, deriveRng } from './rng.js';
+import { CARD_POOL, STATUS_CARDS, cardByName, freshCardInstance, buildStarterDeck } from './data-cards.js';
+import { KEEPSAKES, keepsakeByName } from './data-keepsakes.js';
+import { ENEMIES, enemyByName } from './data-enemies.js';
+import { EVENTS } from './data-events.js';
+import { ELIXIRS } from './data-elixirs.js';
+import { createCombat, playCard, endPlayerTurn, canPlayCard, cardNeedsTarget, useElixir } from './engine-combat.js';
+import { NODE_LABELS, nodeById, generateActMap } from './engine-map.js';
+import {
+  LOADOUTS, createMeta, createRun, reachableNodeIds, moveToNode, startNodeCombat,
+  finishCombat, rollCardReward, rollKeepsakeReward, gainCard, gainKeepsake, gainElixir,
+  generateShop, buyShopCard, buyShopElixir, buyShopKeepsake, buyCardRemoval,
+  discountedPrice, shrineHeal, shrineUpgrade, pickEvent, applyEventChoice,
+  advanceAct, runSummary, applyMetaUnlocks,
+} from './engine-run.js';
+import { PALETTE, drawSkyAndWater, drawBoat, drawSpirit, drawForegroundReeds, drawKoiCompanion, drawLantern } from './render-scene.js';
+import {
+  drawPanel, drawText, drawChip, drawBadge, drawButton, drawHpBar, drawIntentBubble,
+  drawStatusPips, drawCard, drawKeepsakeIcon, drawOilOrbs, drawDamageNumber,
+  drawTargetArrow, drawCardIcon, roundRectPath, setFont, FONT_DISPLAY,
+} from './render-ui.js';
+
+const W = 1280;
+const H = 800;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const params = new URLSearchParams(location.search);
+const shotMode = params.get('shot');
+const SHOT_TIME = 1.7;
+
+const app = {
+  screen: 'menu',
+  meta: loadMeta(),
+  selectedLoadout: 'amber',
+  selectedPressure: 1,
+  run: null,
+  combat: null,
+  combatNode: null,
+  selectedCard: -1,
+  hoverCard: -1,
+  reward: null,
+  keepsakeOffer: null,
+  shop: null,
+  event: null,
+  eventResult: null,
+  summary: null,
+  buttons: [],
+  cardRegions: [],
+  enemyRegions: [],
+  nodeRegions: [],
+  floaters: [],
+  particles: [],
+  message: '',
+  showDeck: false,
+  showCollection: false,
+  removalMode: false,
+  seedText: 'lantern-' + Math.floor(Math.random() * 90000 + 10000),
+};
+
+function loadMeta() {
+  try {
+    const raw = localStorage.getItem('lantern-river-meta');
+    if (raw) return { ...createMeta(), ...JSON.parse(raw) };
+  } catch (err) { /* storage unavailable: play with fresh meta */ }
+  return createMeta();
+}
+
+function saveMeta() {
+  try { localStorage.setItem('lantern-river-meta', JSON.stringify(app.meta)); } catch (err) { /* ignore */ }
+}
+
+// --- Run flow -------------------------------------------------------------
+
+function startRun(seed) {
+  app.run = createRun(seed || app.seedText, app.selectedLoadout, app.selectedPressure);
+  app.screen = 'map';
+  app.message = 'Choose your first stretch of river.';
+}
+
+function enterNode(node) {
+  moveToNode(app.run, node.id);
+  app.combatNode = node;
+  if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
+    app.combat = startNodeCombat(app.run, node);
+    app.selectedCard = -1;
+    app.floaters = [];
+    app.screen = 'combat';
+    app.message = node.type === 'boss' ? `${app.combat.enemies[0].name} blocks the Dawn Gate!` : 'Spirits rise from the water!';
+  } else if (node.type === 'shop') {
+    app.shop = generateShop(app.run);
+    app.removalMode = false;
+    app.screen = 'shop';
+    app.message = 'The festival stall keeper bows.';
+  } else if (node.type === 'shrine') {
+    app.screen = 'shrine';
+    app.message = 'A quiet shrine. Heal, or upgrade one card.';
+  } else if (node.type === 'treasure') {
+    app.keepsakeOffer = rollKeepsakeReward(app.run, 'uncommon');
+    app.screen = 'keepsake';
+    app.message = 'A paper chest bobs against the boat.';
+  } else if (node.type === 'event') {
+    app.event = pickEvent(app.run, node);
+    app.eventResult = null;
+    app.screen = 'event';
+  }
+}
+
+function snapshotCombat() {
+  if (!app.combat) return null;
+  return {
+    light: app.combat.player.light,
+    ward: app.combat.player.ward,
+    enemies: app.combat.enemies.map((e) => ({ hp: e.hp, alive: e.alive })),
+  };
+}
+
+function spawnFloaters(before) {
+  if (!before || !app.combat) return;
+  const after = app.combat;
+  after.enemies.forEach((enemy, i) => {
+    const prev = before.enemies[i];
+    if (prev && enemy.hp < prev.hp) {
+      const pos = enemyPosition(i, after.enemies.length);
+      app.floaters.push({ x: pos.x, y: pos.y - 90, text: `-${prev.hp - enemy.hp}`, color: '#FFD166', size: 32, born: performance.now() });
+      for (let p = 0; p < 10; p++) {
+        app.particles.push({ x: pos.x, y: pos.y - 30, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.4, born: performance.now(), color: p % 2 ? '#FFD98A' : '#8FD8E8' });
+      }
+    }
+  });
+  if (after.player.light < before.light) {
+    app.floaters.push({ x: 300, y: 300, text: `-${before.light - after.player.light}`, color: '#FF7A4D', size: 30, born: performance.now() });
+  }
+  if (after.player.ward > before.ward) {
+    app.floaters.push({ x: 300, y: 340, text: `+${after.player.ward - before.ward} Ward`, color: PALETTE.jade, size: 24, born: performance.now() });
+  }
+}
+
+function afterCombatAction(before) {
+  spawnFloaters(before);
+  app.selectedCard = -1;
+  if (app.combat && app.combat.over) {
+    const node = app.combatNode;
+    const victory = app.combat.victory;
+    finishCombat(app.run, app.combat, node);
+    if (!victory) {
+      endRun(false);
+      return;
+    }
+    app.reward = rollCardReward(app.run, node.type);
+    app.run.coins += app.reward.coins;
+    app.run.stats.coinsEarned += app.reward.coins;
+    if (node.type === 'elite') app.keepsakeOffer = rollKeepsakeReward(app.run, 'uncommon');
+    if (node.type === 'boss') app.keepsakeOffer = rollKeepsakeReward(app.run, 'boss');
+    app.screen = 'reward';
+    app.message = `Victory! +${app.reward.coins} Paper Coins. Choose a card.`;
+  }
+}
+
+function endRun(victory) {
+  app.run.over = true;
+  app.run.victory = victory;
+  app.summary = runSummary(app.run);
+  applyMetaUnlocks(app.meta, app.run);
+  saveMeta();
+  app.screen = 'summary';
+}
+
+function leaveReward() {
+  if (app.keepsakeOffer && app.keepsakeOffer.length > 0) {
+    app.screen = 'keepsake';
+    app.message = 'Choose a keepsake for the mast.';
+    return;
+  }
+  continueAfterNode();
+}
+
+function continueAfterNode() {
+  app.keepsakeOffer = null;
+  if (app.combatNode && app.combatNode.type === 'boss') {
+    const result = advanceAct(app.run);
+    if (result === 'victory') {
+      endRun(true);
+      return;
+    }
+    app.message = `Act ${app.run.act} — ${app.run.map.name}. The river darkens.`;
+  } else {
+    app.message = 'Choose the next stretch of river.';
+  }
+  app.screen = 'map';
+}
+
+// --- Input ----------------------------------------------------------------
+
+function enemyPosition(index, total) {
+  const baseX = total === 1 ? 900 : 800 + index * 230;
+  return { x: baseX, y: 398 };
+}
+
+function handLayout(count) {
+  const cardW = 150;
+  const cardH = 205;
+  const centerX = W / 2;
+  const spread = Math.min(134, 620 / Math.max(1, count));
+  const startX = centerX - ((count - 1) * spread) / 2 - cardW / 2;
+  return { cardW, cardH, startX, spread, baseY: 588 };
+}
+
+canvas.addEventListener('mousemove', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (event.clientX - rect.left) * (W / rect.width);
+  const my = (event.clientY - rect.top) * (H / rect.height);
+  app.hoverCard = -1;
+  for (const region of app.cardRegions) {
+    if (mx >= region.x && mx <= region.x + region.w && my >= region.y && my <= region.y + region.h) {
+      app.hoverCard = region.index;
+    }
+  }
+});
+
+canvas.addEventListener('click', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (event.clientX - rect.left) * (W / rect.width);
+  const my = (event.clientY - rect.top) * (H / rect.height);
+  handleClick(mx, my);
+});
+
+function handleClick(mx, my) {
+  for (const button of app.buttons) {
+    if (!button.disabled && mx >= button.x && mx <= button.x + button.w && my >= button.y && my <= button.y + button.h) {
+      handleAction(button.action, button.data);
+      return;
+    }
+  }
+  if (app.screen === 'combat' && app.combat) {
+    for (const region of app.enemyRegions) {
+      if (mx >= region.x && mx <= region.x + region.w && my >= region.y && my <= region.y + region.h) {
+        if (app.selectedCard >= 0) {
+          const before = snapshotCombat();
+          if (playCard(app.combat, app.selectedCard, region.index)) afterCombatAction(before);
+        }
+        return;
+      }
+    }
+    for (const region of app.cardRegions) {
+      if (mx >= region.x && mx <= region.x + region.w && my >= region.y && my <= region.y + region.h) {
+        chooseHandCard(region.index);
+        return;
+      }
+    }
+  }
+  if (app.screen === 'map') {
+    for (const region of app.nodeRegions) {
+      const dx = mx - region.x;
+      const dy = my - region.y;
+      if (dx * dx + dy * dy <= region.r * region.r) {
+        enterNode(region.node);
+        return;
+      }
+    }
+  }
+}
+
+function chooseHandCard(index) {
+  const combat = app.combat;
+  if (!combat || !canPlayCard(combat, index)) {
+    app.message = 'Not enough Oil for that card.';
+    return;
+  }
+  const card = combat.hand[index];
+  if (cardNeedsTarget(card) && combat.enemies.filter((e) => e.alive).length > 1) {
+    app.selectedCard = index;
+    app.message = `Choose a spirit for ${card.name}.`;
+    return;
+  }
+  const before = snapshotCombat();
+  if (playCard(combat, index, null)) afterCombatAction(before);
+}
+
+function handleAction(action, data) {
+  const run = app.run;
+  switch (action) {
+    case 'start-run': startRun(); break;
+    case 'loadout': app.selectedLoadout = data; break;
+    case 'pressure': app.selectedPressure = data; break;
+    case 'collection': app.showCollection = !app.showCollection; break;
+    case 'deck': app.showDeck = !app.showDeck; break;
+    case 'end-turn': {
+      const before = snapshotCombat();
+      endPlayerTurn(app.combat);
+      afterCombatAction(before);
+      break;
+    }
+    case 'elixir': {
+      const elixir = run.elixirs[data];
+      if (elixir && app.combat) {
+        const before = snapshotCombat();
+        useElixir(app.combat, elixir);
+        run.elixirs.splice(data, 1);
+        afterCombatAction(before);
+      }
+      break;
+    }
+    case 'reward-card':
+      gainCard(run, app.reward.cards[data]);
+      app.message = `Added ${app.reward.cards[data].name} to your deck.`;
+      leaveReward();
+      break;
+    case 'reward-skip': leaveReward(); break;
+    case 'keepsake-pick':
+      gainKeepsake(run, app.keepsakeOffer[data]);
+      app.message = `${app.keepsakeOffer[data].name} hangs on the mast.`;
+      continueAfterNode();
+      break;
+    case 'keepsake-skip': continueAfterNode(); break;
+    case 'shop-card':
+      if (buyShopCard(run, app.shop, data)) app.message = 'Card added to your deck.';
+      else app.message = 'Not enough Paper Coins.';
+      break;
+    case 'shop-elixir':
+      if (buyShopElixir(run, app.shop, data)) app.message = 'Elixir added to your belt.';
+      else app.message = 'Cannot buy that elixir.';
+      break;
+    case 'shop-keepsake':
+      if (buyShopKeepsake(run, app.shop)) app.message = 'Keepsake added to the mast.';
+      else app.message = 'Not enough Paper Coins.';
+      break;
+    case 'shop-remove-mode':
+      app.removalMode = true;
+      app.message = 'Choose a card to remove from your deck.';
+      break;
+    case 'shop-remove-card':
+      if (buyCardRemoval(run, app.shop, data)) {
+        app.removalMode = false;
+        app.message = 'Card removed. The boat rides lighter.';
+      } else app.message = 'Removal failed.';
+      break;
+    case 'leave-shop': app.screen = 'map'; app.message = 'Choose the next stretch of river.'; break;
+    case 'shrine-heal':
+      if (shrineHeal(run)) app.message = 'The shrine restores your Light.';
+      app.screen = 'map';
+      break;
+    case 'shrine-upgrade-card':
+      if (shrineUpgrade(run, data)) {
+        app.message = 'Your card glows brighter.';
+        app.screen = 'map';
+      }
+      break;
+    case 'leave-shrine': app.screen = 'map'; break;
+    case 'event-choice': {
+      const result = applyEventChoice(run, app.event, data);
+      app.eventResult = result;
+      app.message = 'The river decides.';
+      break;
+    }
+    case 'leave-event': app.screen = 'map'; app.message = 'Choose the next stretch of river.'; break;
+    case 'play-again': app.screen = 'menu'; app.run = null; app.combat = null; break;
+    default: break;
+  }
+}
+
+document.addEventListener('keydown', (event) => {
+  if (app.screen === 'combat' && app.combat) {
+    if (event.key >= '1' && event.key <= '9') chooseHandCard(Number(event.key) - 1);
+    if (event.key === 'Enter' || event.key === ' ') {
+      const before = snapshotCombat();
+      endPlayerTurn(app.combat);
+      afterCombatAction(before);
+    }
+    if (event.key === 'Escape') app.selectedCard = -1;
+  }
+  if (event.key === 'd' || event.key === 'D') app.showDeck = !app.showDeck;
+});
+
+// --- Drawing --------------------------------------------------------------
+
+function drawHud(t, options) {
+  const run = app.run;
+  if (!run) return;
+  const showBelt = !options || options.belt !== false;
+  let x = 16;
+  x += drawChip(ctx, x, 12, 'Light', `${run.light}/${run.maxLight}`, PALETTE.amber) + 10;
+  x += drawChip(ctx, x, 12, 'Coins', run.coins, PALETTE.gold) + 10;
+  x += drawChip(ctx, x, 12, 'Act', `${run.act} · ${run.map.name}`, PALETTE.jade) + 10;
+  drawChip(ctx, x, 12, 'Deck', run.deck.length, PALETTE.cream);
+  // Keepsake row, top-right, with count badge.
+  const keeps = run.keepsakes;
+  const startX = W - 30 - keeps.length * 44;
+  keeps.forEach((k, i) => drawKeepsakeIcon(ctx, k, startX + i * 44, 32, 19, t));
+  drawText(ctx, `Keepsakes ${keeps.length}`, W - 24, 66, 16, PALETTE.glow, 'right');
+  // Elixir belt (combat screens only, so it never collides with panels).
+  if (showBelt) {
+    for (let i = 0; i < 3; i++) {
+      const ex = W - 190 + i * 56;
+      ctx.fillStyle = 'rgba(8,30,44,0.9)';
+      ctx.beginPath();
+      ctx.arc(ex, 92, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,217,138,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (run.elixirs[i]) drawCardIcon(ctx, run.elixirs[i].icon, ex, 92, 30, t);
+    }
+    drawText(ctx, 'Elixirs', W - 190, 126, 14, PALETTE.cream, 'left');
+  }
+  if (app.message) {
+    setFont(ctx, FONT_DISPLAY, 19);
+    const w = ctx.measureText(app.message).width + 36;
+    ctx.fillStyle = 'rgba(8,30,44,0.88)';
+    roundRectPath(ctx, W / 2 - w / 2, H - 44, w, 34, 17);
+    ctx.fill();
+    drawText(ctx, app.message, W / 2, H - 26, 19, PALETTE.cream, 'center');
+  }
+}
+
+function drawMenu(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawBoat(ctx, 330, 470, 1.25, t, 0);
+  drawSpirit(ctx, 940, 450, 1.5, 'serpent', t, false);
+  drawForegroundReeds(ctx, W, H, t);
+  drawText(ctx, 'LANTERN RIVER', W / 2, 96, 74, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, 'A Spirit Ferryman Deckbuilder', W / 2, 142, 26, PALETTE.glow, 'center', FONT_DISPLAY);
+  drawText(ctx, 'Ferry lost spirits to the Dawn Gate before sunrise.', W / 2, 172, 19, PALETTE.cream, 'center');
+  let bx = 128;
+  bx += drawBadge(ctx, bx, 196, '84 CARDS') + 12;
+  bx += drawBadge(ctx, bx, 196, '36 KEEPSAKES') + 12;
+  bx += drawBadge(ctx, bx, 196, '27 SPIRITS') + 12;
+  bx += drawBadge(ctx, bx, 196, '3 ACTS') + 12;
+  drawBadge(ctx, bx, 196, '12 EVENTS · 14 ELIXIRS');
+  // Loadout choices.
+  drawText(ctx, 'Choose your ferryman', W / 2, 286, 24, PALETTE.cream, 'center', FONT_DISPLAY);
+  LOADOUTS.forEach((loadout, i) => {
+    const unlocked = app.meta.unlockedLoadouts.includes(loadout.id);
+    const x = 250 + i * 270;
+    drawPanel(ctx, x, 308, 250, 128, app.selectedLoadout === loadout.id ? 'rgba(23,80,110,0.95)' : 'rgba(8,30,44,0.92)');
+    drawText(ctx, loadout.name, x + 125, 336, 21, unlocked ? PALETTE.cream : '#7A8CA3', 'center', FONT_DISPLAY);
+    drawText(ctx, unlocked ? `Keepsake: ${loadout.startKeepsake}` : loadout.unlockHint, x + 125, 366, 16, PALETTE.glow, 'center');
+    drawText(ctx, loadout.signatureCards.join(' · '), x + 125, 392, 15, PALETTE.cream, 'center');
+    if (unlocked) app.buttons.push(drawButton(ctx, x + 55, 402, 140, 28, app.selectedLoadout === loadout.id ? 'Selected' : 'Select', { action: 'loadout', data: loadout.id, size: 16 }));
+  });
+  // Dawn Pressure selector.
+  drawText(ctx, 'Dawn Pressure', W / 2, 472, 22, PALETTE.cream, 'center', FONT_DISPLAY);
+  for (let p = 1; p <= 5; p++) {
+    app.buttons.push(drawButton(ctx, 470 + (p - 1) * 70, 492, 60, 36, String(p), { action: 'pressure', data: p, primary: app.selectedPressure === p, size: 19 }));
+  }
+  app.buttons.push(drawButton(ctx, W / 2 - 130, 548, 260, 56, 'SET SAIL', { action: 'start-run', primary: true, size: 26 }));
+  app.buttons.push(drawButton(ctx, W / 2 - 130, 616, 260, 40, app.showCollection ? 'Hide Collection' : 'View Collection', { action: 'collection', size: 18 }));
+  drawText(ctx, 'Click cards to play them · 1-9 select · Enter ends turn · D views deck', W / 2, 686, 17, PALETTE.cream, 'center');
+  drawText(ctx, `Runs played: ${app.meta.runsPlayed} · Victories: ${app.meta.runWins}`, W / 2, 712, 16, PALETTE.glow, 'center');
+  if (app.showCollection) drawCollectionOverlay();
+}
+
+function drawCollectionOverlay() {
+  drawPanel(ctx, 90, 70, W - 180, H - 140);
+  drawText(ctx, 'COLLECTION', W / 2, 104, 30, PALETTE.cream, 'center', FONT_DISPLAY);
+  const counts = `Cards ${CARD_POOL.length} · Upgraded ${CARD_POOL.length} · Keepsakes ${KEEPSAKES.length} · Spirits ${ENEMIES.length} · Events ${EVENTS.length} · Elixirs ${ELIXIRS.length}`;
+  drawText(ctx, counts, W / 2, 136, 19, PALETTE.glow, 'center');
+  const columns = 4;
+  CARD_POOL.forEach((card, i) => {
+    const col = i % columns;
+    const row = Math.floor(i / columns);
+    drawText(ctx, card.name, 130 + col * 280, 168 + row * 22, 14, PALETTE.cream, 'left');
+  });
+  drawText(ctx, 'Keepsakes: ' + KEEPSAKES.slice(0, 6).map((k) => k.name).join(' · ') + ' …', W / 2, 668, 15, PALETTE.cream, 'center');
+  drawText(ctx, 'Spirits: ' + ENEMIES.slice(0, 5).map((e) => e.name).join(' · ') + ' …', W / 2, 692, 15, PALETTE.cream, 'center');
+}
+
+function nodePosition(map, node) {
+  const x0 = 110;
+  const x1 = 800;
+  const y0 = 640;
+  const y1 = 150;
+  const x = x0 + (x1 - x0) * (node.floor / (map.floors - 1));
+  const spread = 300;
+  const y = (y0 + y1) / 2 + (node.column - (node.columns - 1) / 2) * (spread / Math.max(1, node.columns));
+  return { x, y };
+}
+
+function drawNodeIcon(node, x, y, r, reachable, current) {
+  const colors = { battle: PALETTE.coral, elite: PALETTE.gold, event: PALETTE.amber, shop: PALETTE.jade, shrine: '#E88BB0', treasure: '#C9A227', boss: '#FF3B30' };
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.7, r * 1.1, r * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1B5F7E';
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.35, r * 1.25, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = colors[node.type];
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = current ? PALETTE.cream : reachable ? PALETTE.glow : 'rgba(255,246,229,0.5)';
+  ctx.lineWidth = current ? 5 : 3;
+  ctx.stroke();
+  const glyphs = { battle: '⚔', elite: '♛', event: '✦', shop: '⚖', shrine: '✚', treasure: '▣', boss: '☀' };
+  drawText(ctx, glyphs[node.type], x, y + 2, r * 0.95, PALETTE.cream, 'center', FONT_DISPLAY);
+}
+
+function drawMap(t, staged) {
+  drawSkyAndWater(ctx, W, H, t);
+  const run = app.run;
+  const map = run.map;
+  drawText(ctx, `ACT ${run.act} — ${map.name.toUpperCase()}`, 460, 92, 30, PALETTE.cream, 'center', FONT_DISPLAY);
+  const currentNode = run.currentNodeId ? nodeById(map, run.currentNodeId) : null;
+  drawText(ctx, currentNode ? `Floor ${currentNode.floor + 1} / ${map.floors}` : 'Choose your first node', 460, 122, 19, PALETTE.glow, 'center');
+  const reachable = reachableNodeIds(run);
+  // River paths.
+  for (const node of map.nodes) {
+    const from = nodePosition(map, node);
+    for (const nextId of node.next) {
+      const to = nodePosition(map, nodeById(map, nextId));
+      const lit = node.visited;
+      ctx.strokeStyle = lit ? 'rgba(255,179,71,0.9)' : 'rgba(143,216,232,0.45)';
+      ctx.lineWidth = lit ? 5 : 3;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 - 18, to.x, to.y);
+      ctx.stroke();
+    }
+  }
+  app.nodeRegions = [];
+  for (const node of map.nodes) {
+    const pos = nodePosition(map, node);
+    const isReachable = reachable.includes(node.id);
+    const isCurrent = node.id === run.currentNodeId;
+    drawNodeIcon(node, pos.x, pos.y, node.type === 'boss' ? 34 : 25, isReachable, isCurrent);
+    if (node.visited && !isCurrent) {
+      ctx.fillStyle = 'rgba(8,30,44,0.45)';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (isReachable) app.nodeRegions.push({ x: pos.x, y: pos.y, r: 34, node });
+    if (isCurrent) drawBoat(ctx, pos.x - 52, pos.y + 36, 0.34, t, 0);
+  }
+  // Legend + run summary panel.
+  drawPanel(ctx, 880, 120, 370, 470);
+  drawText(ctx, 'RIVER MAP LEGEND', 1065, 150, 21, PALETTE.cream, 'center', FONT_DISPLAY);
+  const legend = [['battle', 'Battle — spirits block the way'], ['elite', 'Elite — richer rewards'], ['event', 'Event — a strange meeting'], ['shop', 'Shop — festival stall'], ['shrine', 'Shrine — heal or upgrade'], ['treasure', 'Treasure — a keepsake'], ['boss', 'Boss — the Dawn Gate']];
+  legend.forEach(([type, label], i) => {
+    drawNodeIcon({ type }, 920, 192 + i * 44, 15, false, false);
+    drawText(ctx, label, 948, 193 + i * 44, 16, PALETTE.cream, 'left');
+  });
+  drawText(ctx, `Deck ${run.deck.length} cards · Keepsakes ${run.keepsakes.length}`, 1065, 516, 17, PALETTE.glow, 'center');
+  drawText(ctx, `Light ${run.light}/${run.maxLight} · Coins ${run.coins}`, 1065, 542, 17, PALETTE.cream, 'center');
+  app.buttons.push(drawButton(ctx, 965, 556, 200, 34, 'View Deck (D)', { action: 'deck', size: 16 }));
+  if (staged) drawEventPreview();
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawEventPreview() {
+  const event = EVENTS[0];
+  drawPanel(ctx, 120, 560, 430, 150);
+  drawText(ctx, `EVENT — ${event.title}`, 335, 588, 19, PALETTE.glow, 'center', FONT_DISPLAY);
+  drawText(ctx, 'A small spirit clings to a reed, begging a ride.', 335, 614, 15, PALETTE.cream, 'center');
+  drawButton(ctx, 140, 634, 190, 32, 'Ferry it (+45 coins)', { size: 14 });
+  drawButton(ctx, 342, 634, 190, 32, 'Take its charm', { size: 14 });
+  drawText(ctx, 'Pole on by', 335, 688, 14, PALETTE.cream, 'center');
+}
+
+function drawCombat(t, staged) {
+  drawSkyAndWater(ctx, W, H, t);
+  const combat = app.combat;
+  const player = combat.player;
+  drawBoat(ctx, 300, 440, 1.15, t, player.ward);
+  if (combat.player.powers.some((p) => p.key === 'koiHelper')) drawKoiCompanion(ctx, 420, 500, t);
+  app.enemyRegions = [];
+  combat.enemies.forEach((enemy, i) => {
+    const pos = enemyPosition(i, combat.enemies.length);
+    if (!enemy.alive) return;
+    const scale = enemy.tier === 'boss' ? 1.45 : enemy.tier === 'elite' ? 1.2 : 1.0;
+    drawSpirit(ctx, pos.x, pos.y, scale, enemy.shape, t, false);
+    drawIntentBubble(ctx, pos.x, pos.y - 150 * scale, enemy.intent);
+    drawText(ctx, enemy.name, pos.x, pos.y + 84 * scale, 20, PALETTE.cream, 'center', FONT_DISPLAY);
+    drawHpBar(ctx, pos.x - 85, pos.y + 98 * scale, 170, enemy.hp, enemy.maxHp, enemy.ward);
+    drawStatusPips(ctx, pos.x - 80, pos.y + 126 * scale, enemy.statuses);
+    if (enemy.phase === 2) drawText(ctx, 'PHASE 2', pos.x, pos.y - 118 * scale, 17, PALETTE.coral, 'center', FONT_DISPLAY);
+    app.enemyRegions.push({ x: pos.x - 90, y: pos.y - 110, w: 180, h: 220, index: i });
+  });
+  // Player status + piles.
+  drawStatusPips(ctx, 170, 540, player.statuses);
+  drawText(ctx, `Deck ${combat.drawPile.length} · Discard ${combat.discardPile.length} · Exhaust ${combat.exhaustPile.length}`, 200, 566, 19, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, `Turn ${combat.turn}`, 200, 514, 19, PALETTE.glow, 'center', FONT_DISPLAY);
+  drawOilOrbs(ctx, 60, 610, player.oil, player.maxOil);
+  // Elixir buttons.
+  app.run.elixirs.forEach((elixir, i) => {
+    app.buttons.push(drawButton(ctx, 1060, 150 + i * 52, 200, 44, elixir.name, { action: 'elixir', data: i, size: 15 }));
+  });
+  // Hand fan.
+  const layout = handLayout(combat.hand.length);
+  app.cardRegions = [];
+  combat.hand.forEach((card, i) => {
+    const lifted = i === app.selectedCard || i === app.hoverCard || (staged && i === 2);
+    const rotation = (i - (combat.hand.length - 1) / 2) * 0.028;
+    const x = layout.startX + i * layout.spread;
+    const y = layout.baseY - (lifted ? 34 : Math.abs(i - (combat.hand.length - 1) / 2) * 7);
+    const playable = canPlayCard(combat, i);
+    drawCard(ctx, card, x, y, layout.cardW, layout.cardH, { rotation: lifted ? 0 : rotation, scale: lifted ? 1.08 : 1, dim: !playable, highlight: i === app.selectedCard, t });
+    app.cardRegions.push({ x, y, w: layout.cardW, h: layout.cardH, index: i });
+    if (staged && i === 2) {
+      const target = enemyPosition(0, combat.enemies.length);
+      drawTargetArrow(ctx, x + layout.cardW / 2, y - 6, target.x, target.y - 60);
+    }
+  });
+  if (app.selectedCard >= 0) {
+    const region = app.cardRegions[app.selectedCard];
+    const target = enemyPosition(0, combat.enemies.length);
+    if (region) drawTargetArrow(ctx, region.x + region.w / 2, region.y - 6, target.x, target.y - 60);
+  }
+  app.buttons.push(drawButton(ctx, 1060, 560, 200, 54, 'END TURN', { action: 'end-turn', primary: true, size: 22 }));
+  drawForegroundReeds(ctx, W, H, t);
+  // Floaters + particles.
+  const now = performance.now();
+  app.floaters = app.floaters.filter((f) => now - f.born < 1300);
+  for (const f of app.floaters) {
+    const age = (now - f.born) / 1300;
+    drawDamageNumber(ctx, f.x, f.y - age * 46, f.text, f.color, f.size, 1 - age * 0.6);
+  }
+  app.particles = app.particles.filter((p) => now - p.born < 700);
+  for (const p of app.particles) {
+    const age = (now - p.born) / 700;
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = 1 - age;
+    ctx.beginPath();
+    ctx.arc(p.x + p.vx * age * 40, p.y + p.vy * age * 40, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawReward(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawBoat(ctx, 250, 520, 0.9, t, 0);
+  drawText(ctx, 'VICTORY — CHOOSE 1 CARD', W / 2, 110, 34, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, `+${app.reward.coins} Paper Coins claimed`, W / 2, 146, 20, PALETTE.gold, 'center');
+  app.reward.cards.forEach((card, i) => {
+    const x = 330 + i * 230;
+    drawCard(ctx, card, x, 190, 200, 275, { t });
+    app.buttons.push(drawButton(ctx, x + 30, 482, 140, 40, 'Take', { action: 'reward-card', data: i, primary: true, size: 18 }));
+  });
+  app.buttons.push(drawButton(ctx, W / 2 - 90, 548, 180, 42, 'Skip', { action: 'reward-skip', size: 18 }));
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawKeepsakeChoice(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawText(ctx, 'CHOOSE A KEEPSAKE', W / 2, 110, 32, PALETTE.cream, 'center', FONT_DISPLAY);
+  const offers = app.keepsakeOffer || [];
+  offers.forEach((k, i) => {
+    const x = W / 2 - offers.length * 150 + i * 300;
+    drawPanel(ctx, x, 190, 280, 260);
+    drawKeepsakeIcon(ctx, k, x + 140, 260, 34, t);
+    drawText(ctx, k.name, x + 140, 322, 21, PALETTE.cream, 'center', FONT_DISPLAY);
+    drawText(ctx, `${k.rarity} · ${k.trigger}`, x + 140, 348, 15, PALETTE.glow, 'center');
+    const words = k.text.split(' ');
+    let line = '';
+    let ly = 376;
+    for (const word of words) {
+      if ((line + ' ' + word).length > 30) { drawText(ctx, line, x + 140, ly, 15, PALETTE.cream, 'center'); ly += 20; line = word; }
+      else line = line ? line + ' ' + word : word;
+    }
+    if (line) drawText(ctx, line, x + 140, ly, 15, PALETTE.cream, 'center');
+    app.buttons.push(drawButton(ctx, x + 70, 492, 140, 38, 'Hang it', { action: 'keepsake-pick', data: i, primary: true, size: 17 }));
+  });
+  app.buttons.push(drawButton(ctx, W / 2 - 90, 560, 180, 40, 'Skip', { action: 'keepsake-skip', size: 17 }));
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawShop(t, staged) {
+  drawSkyAndWater(ctx, W, H, t);
+  const run = app.run;
+  const shop = app.shop;
+  drawText(ctx, 'FESTIVAL STALL — SHOP', W / 2, 92, 32, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, `Your Paper Coins: ${run.coins}`, W / 2, 124, 20, PALETTE.gold, 'center');
+  if (app.removalMode) {
+    drawText(ctx, 'Choose a card to remove', W / 2, 160, 22, PALETTE.coral, 'center', FONT_DISPLAY);
+    run.deck.slice(0, 14).forEach((card, i) => {
+      const x = 70 + (i % 7) * 168;
+      const y = 190 + Math.floor(i / 7) * 250;
+      drawCard(ctx, card, x, y, 150, 205, { t });
+      app.buttons.push(drawButton(ctx, x + 15, y + 212, 120, 32, 'Remove', { action: 'shop-remove-card', data: i, primary: true, size: 15 }));
+    });
+    return;
+  }
+  shop.cards.forEach((offer, i) => {
+    const x = 60 + i * 196;
+    drawCard(ctx, offer.card, x, 150, 175, 240, { t, dim: offer.sold });
+    const price = discountedPrice(run, offer.price);
+    drawText(ctx, offer.sold ? 'SOLD' : `${price} coins`, x + 87, 410, 19, PALETTE.gold, 'center', FONT_DISPLAY);
+    if (!offer.sold) app.buttons.push(drawButton(ctx, x + 27, 428, 120, 36, 'Buy', { action: 'shop-card', data: i, size: 16 }));
+  });
+  shop.elixirs.forEach((offer, i) => {
+    const x = 120 + i * 240;
+    drawPanel(ctx, x, 492, 220, 96);
+    drawCardIcon(ctx, offer.elixir.icon, x + 34, 530, 30, t);
+    drawText(ctx, offer.elixir.name, x + 62, 522, 16, PALETTE.cream, 'left', FONT_DISPLAY);
+    drawText(ctx, offer.sold ? 'SOLD' : `${discountedPrice(run, offer.price)} coins`, x + 62, 548, 16, PALETTE.gold, 'left');
+    if (!offer.sold) app.buttons.push(drawButton(ctx, x + 130, 540, 76, 32, 'Buy', { action: 'shop-elixir', data: i, size: 14 }));
+  });
+  if (shop.keepsake) {
+    drawPanel(ctx, 880, 492, 340, 96);
+    drawKeepsakeIcon(ctx, shop.keepsake.keepsake, 922, 540, 26, t);
+    drawText(ctx, shop.keepsake.keepsake.name, 958, 522, 17, PALETTE.cream, 'left', FONT_DISPLAY);
+    drawText(ctx, shop.keepsake.sold ? 'SOLD' : `${discountedPrice(run, shop.keepsake.price)} coins`, 958, 548, 16, PALETTE.gold, 'left');
+    if (!shop.keepsake.sold) app.buttons.push(drawButton(ctx, 1120, 540, 76, 32, 'Buy', { action: 'shop-keepsake', size: 14 }));
+  }
+  app.buttons.push(drawButton(ctx, 120, 620, 300, 44, `Remove a card — ${discountedPrice(run, shop.removal.price)} coins`, { action: 'shop-remove-mode', size: 16, disabled: shop.removal.sold }));
+  app.buttons.push(drawButton(ctx, 880, 620, 280, 44, 'Leave Shop', { action: 'leave-shop', primary: true, size: 18 }));
+  if (staged) drawCollectionStrip();
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawCollectionStrip() {
+  const labels = [`Cards ${CARD_POOL.length}`, `Keepsakes ${KEEPSAKES.length}`, `Spirits ${ENEMIES.length}`, `Events ${EVENTS.length}`, `Elixirs ${ELIXIRS.length}`];
+  let x = 150;
+  for (const label of labels) {
+    setFont(ctx, FONT_DISPLAY, 20);
+    const w = ctx.measureText(label).width + 28;
+    ctx.fillStyle = 'rgba(8,30,44,0.95)';
+    roundRectPath(ctx, x, 700, w, 40, 20);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    drawText(ctx, label, x + w / 2, 721, 20, PALETTE.cream, 'center', FONT_DISPLAY);
+    x += w + 14;
+  }
+}
+
+function drawShrine(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawBoat(ctx, 300, 500, 1.0, t, 0);
+  drawText(ctx, 'RIVER SHRINE', W / 2, 104, 32, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, 'Choose one: restore 30% Light, or upgrade a card.', W / 2, 138, 19, PALETTE.glow, 'center');
+  app.buttons.push(drawButton(ctx, 330, 170, 280, 48, `Heal (${Math.floor(app.run.maxLight * 0.3)} Light)`, { action: 'shrine-heal', primary: true, size: 18 }));
+  app.buttons.push(drawButton(ctx, 670, 170, 280, 48, 'Leave', { action: 'leave-shrine', size: 18 }));
+  drawText(ctx, 'Or upgrade one card below:', W / 2, 248, 19, PALETTE.cream, 'center');
+  app.run.deck.slice(0, 12).forEach((card, i) => {
+    const x = 60 + (i % 6) * 196;
+    const y = 272 + Math.floor(i / 6) * 238;
+    drawCard(ctx, card, x, y, 170, 232, { t, dim: card.upgraded || card.unplayable });
+    if (!card.upgraded && !card.unplayable) {
+      app.buttons.push(drawButton(ctx, x + 25, y + 196, 120, 30, 'Upgrade +', { action: 'shrine-upgrade-card', data: i, size: 14 }));
+    }
+  });
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawEvent(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawBoat(ctx, 280, 520, 1.0, t, 0);
+  drawPanel(ctx, 420, 130, 700, 470);
+  drawText(ctx, app.event.title.toUpperCase(), 770, 172, 28, PALETTE.cream, 'center', FONT_DISPLAY);
+  const words = app.event.text.split(' ');
+  let line = '';
+  let ly = 212;
+  for (const word of words) {
+    if ((line + ' ' + word).length > 52) { drawText(ctx, line, 770, ly, 18, PALETTE.cream, 'center'); ly += 24; line = word; }
+    else line = line ? line + ' ' + word : word;
+  }
+  if (line) drawText(ctx, line, 770, ly, 18, PALETTE.cream, 'center');
+  if (!app.eventResult) {
+    app.event.choices.forEach((choice, i) => {
+      app.buttons.push(drawButton(ctx, 500, 300 + i * 74, 540, 56, choice.label, { action: 'event-choice', data: i, size: 17 }));
+    });
+  } else {
+    drawText(ctx, 'The river carries you onward.', 770, 330, 20, PALETTE.glow, 'center');
+    app.buttons.push(drawButton(ctx, 660, 380, 220, 48, 'Continue', { action: 'leave-event', primary: true, size: 19 }));
+  }
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawSummary(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawBoat(ctx, 320, 500, 1.1, t, 0);
+  const s = app.summary;
+  drawText(ctx, s.victory ? 'DAWN GATE REACHED!' : 'THE LANTERN GOES DARK', W / 2, 110, 38, s.victory ? PALETTE.gold : PALETTE.coral, 'center', FONT_DISPLAY);
+  drawPanel(ctx, 440, 150, 400, 380);
+  const rows = [
+    ['Seed', s.seed], ['Act reached', s.actReached], ['Floor reached', s.floorReached],
+    ['Cards played', s.cardsPlayed], ['Damage dealt', s.damageDealt], ['Spirits ferried', s.kills],
+    ['Combats won', s.combatsWon], ['Coins earned', s.coinsEarned], ['Deck size', s.deckSize],
+    ['Keepsakes', s.keepsakes], ['Score', s.score],
+  ];
+  rows.forEach(([label, value], i) => {
+    drawText(ctx, label, 480, 186 + i * 32, 18, PALETTE.cream, 'left');
+    drawText(ctx, String(value), 800, 186 + i * 32, 18, PALETTE.gold, 'right', FONT_DISPLAY);
+  });
+  app.buttons.push(drawButton(ctx, W / 2 - 130, 562, 260, 52, 'SAIL AGAIN', { action: 'play-again', primary: true, size: 22 }));
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawDeckOverlay() {
+  drawPanel(ctx, 60, 60, W - 120, H - 120);
+  drawText(ctx, `YOUR DECK — ${app.run.deck.length} CARDS`, W / 2, 96, 26, PALETTE.cream, 'center', FONT_DISPLAY);
+  app.run.deck.slice(0, 24).forEach((card, i) => {
+    const x = 90 + (i % 8) * 142;
+    const y = 122 + Math.floor(i / 8) * 196;
+    drawCard(ctx, card, x, y, 128, 176, {});
+  });
+  app.buttons.push(drawButton(ctx, W / 2 - 90, H - 116, 180, 36, 'Close (D)', { action: 'deck', size: 16 }));
+}
+
+function drawCover(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  const combat = app.combat;
+  drawText(ctx, 'LANTERN RIVER', 470, 84, 62, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, 'A Spirit Ferryman Deckbuilder', 470, 122, 23, PALETTE.glow, 'center', FONT_DISPLAY);
+  let bx = 150;
+  bx += drawBadge(ctx, bx, 142, '84 CARDS') + 10;
+  bx += drawBadge(ctx, bx, 142, '36 KEEPSAKES') + 10;
+  bx += drawBadge(ctx, bx, 142, '27 SPIRITS') + 10;
+  drawBadge(ctx, bx, 142, '3 ACTS');
+  let bx2 = 150;
+  bx2 += drawBadge(ctx, bx2, 196, '12 EVENTS') + 10;
+  bx2 += drawBadge(ctx, bx2, 196, '14 ELIXIRS') + 10;
+  drawBadge(ctx, bx2, 196, '3 BOSSES');
+  drawBoat(ctx, 290, 440, 1.2, t, combat.player.ward);
+  drawKoiCompanion(ctx, 430, 510, t);
+  const serpent = combat.enemies[0];
+  drawSpirit(ctx, 868, 378, 1.35, serpent.shape, t, false);
+  drawIntentBubble(ctx, 868, 378 - 150 * 1.35, serpent.intent);
+  drawText(ctx, serpent.name, 868, 378 + 84 * 1.35, 21, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawHpBar(ctx, 783, 378 + 98 * 1.35, 170, serpent.hp, serpent.maxHp, serpent.ward);
+  drawStatusPips(ctx, 788, 378 + 126 * 1.35, serpent.statuses);
+  drawMiniMap();
+  drawStatusPips(ctx, 170, 540, combat.player.statuses);
+  drawText(ctx, `Deck ${combat.drawPile.length} · Discard ${combat.discardPile.length} · Exhaust ${combat.exhaustPile.length}`, 200, 566, 19, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawOilOrbs(ctx, 60, 610, combat.player.oil, combat.player.maxOil);
+  const layout = handLayout(combat.hand.length);
+  combat.hand.forEach((card, i) => {
+    const rotation = (i - (combat.hand.length - 1) / 2) * 0.028;
+    const x = layout.startX + i * layout.spread;
+    const y = layout.baseY - Math.abs(i - (combat.hand.length - 1) / 2) * 7;
+    drawCard(ctx, card, x, y, layout.cardW, layout.cardH, { rotation, t });
+  });
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+function drawMiniMap() {
+  const map = app.run.map;
+  drawPanel(ctx, 1006, 122, 258, 196);
+  drawText(ctx, `ACT ${app.run.act} MAP`, 1135, 146, 17, PALETTE.cream, 'center', FONT_DISPLAY);
+  const positions = new Map();
+  for (const node of map.nodes) {
+    const x = 1024 + (node.floor / (map.floors - 1)) * 222;
+    const y = 220 + (node.column - (node.columns - 1) / 2) * 44;
+    positions.set(node.id, { x, y });
+  }
+  for (const node of map.nodes) {
+    const from = positions.get(node.id);
+    for (const nextId of node.next) {
+      const to = positions.get(nextId);
+      ctx.strokeStyle = 'rgba(143,216,232,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+    }
+  }
+  for (const node of map.nodes) {
+    const pos = positions.get(node.id);
+    drawNodeIcon(node, pos.x, pos.y, node.type === 'boss' ? 11 : 8, node.id === app.run.currentNodeId, node.id === app.run.currentNodeId);
+  }
+  drawText(ctx, '7 node types · Boss at the Dawn Gate', 1135, 302, 13, PALETTE.glow, 'center');
+}
+
+// --- Shot staging ---------------------------------------------------------
+
+function stagedRun(seed) {
+  const run = createRun(seed, 'amber', 1);
+  run.light = 54;
+  run.coins = 128;
+  const extraKeepsakes = ['Paper Koi', 'Ember Jar', 'Tide Shell', 'Spark Stone', 'Koi Whistle', 'Golden Wick'];
+  for (const name of extraKeepsakes) gainKeepsake(run, keepsakeByName(name));
+  run.elixirs = [ELIXIRS[0], ELIXIRS[2]];
+  return run;
+}
+
+function stagedCombat(run, enemyNames, handNames, piles) {
+  const rng = deriveRng(run.seed, 'shot-combat');
+  const combat = createCombat({
+    rng,
+    deck: buildStarterDeck(),
+    enemies: enemyNames.map((n) => enemyByName(n)),
+    keepsakes: run.keepsakes,
+    light: run.light,
+    maxLight: run.maxLight,
+    pressure: 1,
+  });
+  const pool = CARD_POOL.filter((c) => c.rarity !== 'starter');
+  combat.hand = handNames.map((n) => freshCardInstance(cardByName(n)));
+  combat.drawPile = pool.slice(0, piles.draw).map((c) => freshCardInstance(c));
+  combat.discardPile = pool.slice(20, 20 + piles.discard).map((c) => freshCardInstance(c));
+  combat.exhaustPile = pool.slice(30, 30 + piles.exhaust).map((c) => freshCardInstance(c));
+  combat.turn = 3;
+  combat.player.oil = 2;
+  combat.player.ward = 8;
+  // The run deck is exactly the staged piles, so every counter agrees.
+  run.deck = [...combat.hand, ...combat.drawPile, ...combat.discardPile, ...combat.exhaustPile];
+  return combat;
+}
+
+function stageShot(mode) {
+  if (mode === 'cover') {
+    app.run = stagedRun('lantern-cover');
+    app.combat = stagedCombat(app.run, ['River Serpent'], ['Pole Jab', 'Koi Splash', 'Blazing Lantern', 'Raise Lantern', 'Festival Bell'], { draw: 14, discard: 6, exhaust: 2 });
+    app.combat.enemies[0].hp = 86;
+    app.combat.enemies[0].intent = { kind: 'attack', value: 12, label: 'Serpent Bite' };
+    app.combat.enemies[0].statuses.burn = 3;
+    app.screen = 'cover';
+  } else if (mode === 'combat') {
+    app.run = stagedRun('lantern-combat');
+    app.combat = stagedCombat(app.run, ['Drowned Mask', 'Bell Monk Spirit'], ['Pole Jab', 'Ember Flick', 'Koi Torpedo', 'Splash Guard', 'Festival Bell'], { draw: 14, discard: 6, exhaust: 2 });
+    app.combat.enemies[0].hp = 14;
+    app.combat.enemies[0].intent = { kind: 'attack', value: 12, label: 'Grasp' };
+    app.combat.enemies[0].statuses.burn = 3;
+    app.combat.enemies[0].statuses.soaked = 2;
+    app.combat.enemies[1].intent = { kind: 'buff', value: 2, label: 'Chant' };
+    app.floaters = [
+      { x: 892, y: 306, text: '-14', color: '#FFD166', size: 36, born: performance.now() - 200 },
+      { x: 300, y: 320, text: '+8 Ward', color: PALETTE.jade, size: 26, born: performance.now() - 200 },
+    ];
+    for (let p = 0; p < 12; p++) {
+      app.particles.push({ x: 800 + (p % 4) * 14 - 20, y: 400 - Math.floor(p / 4) * 16, vx: 0, vy: 0, born: performance.now() - 100, color: p % 2 ? '#FFD98A' : '#8FD8E8' });
+    }
+    app.screen = 'combat-staged';
+  } else if (mode === 'map') {
+    app.run = stagedRun('lantern-map');
+    app.run.act = 2;
+    app.run.map = stagedMap();
+    const path = app.run.map.startIds[1];
+    moveToNode(app.run, path);
+    const next = reachableNodeIds(app.run)[0];
+    moveToNode(app.run, next);
+    const next2 = reachableNodeIds(app.run)[0];
+    moveToNode(app.run, next2);
+    app.run.deck = [...buildStarterDeck(), ...CARD_POOL.slice(10, 16).map((c) => freshCardInstance(c))];
+    app.screen = 'map-staged';
+  } else if (mode === 'shop') {
+    app.run = stagedRun('lantern-shop');
+    app.run.currentNodeId = app.run.map.startIds[0];
+    app.shop = generateShop(app.run);
+    app.reward = {
+      coins: 42,
+      cards: [freshCardInstance(cardByName('Lantern Swing')), freshCardInstance(cardByName('Koi Torpedo')), freshCardInstance(cardByName('Dawn Gate Slam'))],
+      elixir: null,
+    };
+    app.screen = 'shop-staged';
+  }
+}
+
+function stagedMap() {
+  return generateActMap('lantern-map', 2);
+}
+
+function drawShopStaged(t) {
+  drawSkyAndWater(ctx, W, H, t);
+  drawText(ctx, 'CHOOSE 1 CARD', 300, 84, 26, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, '+42 Paper Coins', 300, 112, 18, PALETTE.gold, 'center');
+  app.reward.cards.forEach((card, i) => {
+    drawCard(ctx, card, 60 + i * 196, 132, 178, 244, { t });
+  });
+  drawButton(ctx, 220, 392, 160, 38, 'Skip', { size: 16 });
+  drawPanel(ctx, 660, 60, 600, 470);
+  drawText(ctx, 'FESTIVAL STALL', 960, 92, 24, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, `Coins ${app.run.coins}`, 960, 120, 18, PALETTE.gold, 'center');
+  app.shop.cards.forEach((offer, i) => {
+    const x = 676 + i * 114;
+    drawCard(ctx, offer.card, x, 140, 104, 146, { t });
+    drawText(ctx, `${discountedPrice(app.run, offer.price)}c`, x + 52, 302, 17, PALETTE.gold, 'center', FONT_DISPLAY);
+  });
+  app.shop.elixirs.slice(0, 2).forEach((offer, i) => {
+    const x = 700 + i * 210;
+    drawCardIcon(ctx, offer.elixir.icon, x + 24, 356, 34, t);
+    drawText(ctx, offer.elixir.name, x + 50, 348, 15, PALETTE.cream, 'left', FONT_DISPLAY);
+    drawText(ctx, `${discountedPrice(app.run, offer.price)} coins`, x + 50, 370, 15, PALETTE.gold, 'left');
+  });
+  if (app.shop.keepsake) {
+    drawKeepsakeIcon(ctx, app.shop.keepsake.keepsake, 724, 424, 24, t);
+    drawText(ctx, app.shop.keepsake.keepsake.name, 758, 416, 16, PALETTE.cream, 'left', FONT_DISPLAY);
+    drawText(ctx, `${discountedPrice(app.run, app.shop.keepsake.price)} coins`, 758, 438, 15, PALETTE.gold, 'left');
+  }
+  drawButton(ctx, 980, 404, 250, 40, `Remove card — ${discountedPrice(app.run, app.shop.removal.price)}c`, { size: 15 });
+  drawText(ctx, 'Relic row, elixirs and card removal: build your run your way.', 640, 470, 17, PALETTE.glow, 'center');
+  drawPanel(ctx, 60, 560, 1160, 120);
+  drawText(ctx, 'FULL COLLECTION IN EVERY RUN', 640, 592, 20, PALETTE.cream, 'center', FONT_DISPLAY);
+  const labels = [`Cards ${CARD_POOL.length}`, `Keepsakes ${KEEPSAKES.length}`, `Spirits ${ENEMIES.length}`, `Events ${EVENTS.length}`, `Elixirs ${ELIXIRS.length}`];
+  let x = 170;
+  for (const label of labels) {
+    setFont(ctx, FONT_DISPLAY, 21);
+    const w = ctx.measureText(label).width + 30;
+    ctx.fillStyle = 'rgba(23,80,110,0.95)';
+    roundRectPath(ctx, x, 616, w, 42, 21);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    drawText(ctx, label, x + w / 2, 638, 21, PALETTE.cream, 'center', FONT_DISPLAY);
+    x += w + 16;
+  }
+  drawForegroundReeds(ctx, W, H, t);
+}
+
+// --- Main loop --------------------------------------------------------------
+
+function draw(t) {
+  app.buttons = [];
+  if (app.screen === 'menu') drawMenu(t);
+  else if (app.screen === 'cover') { drawCover(t); drawHud(t, { belt: false }); }
+  else if (app.screen === 'map') { drawMap(t, false); drawHud(t, { belt: false }); }
+  else if (app.screen === 'map-staged') { drawMap(t, true); drawHud(t, { belt: false }); }
+  else if (app.screen === 'combat') { drawCombat(t, false); drawHud(t); }
+  else if (app.screen === 'combat-staged') { drawCombat(t, true); drawHud(t); }
+  else if (app.screen === 'reward') { drawReward(t); drawHud(t, { belt: false }); }
+  else if (app.screen === 'keepsake') { drawKeepsakeChoice(t); drawHud(t, { belt: false }); }
+  else if (app.screen === 'shop') { drawShop(t, false); drawHud(t, { belt: false }); }
+  else if (app.screen === 'shop-staged') { drawShopStaged(t); drawHud(t, { belt: false }); }
+  else if (app.screen === 'shrine') { drawShrine(t); drawHud(t, { belt: false }); }
+  else if (app.screen === 'event') { drawEvent(t); drawHud(t, { belt: false }); }
+  else if (app.screen === 'summary') { drawSummary(t); drawHud(t, { belt: false }); }
+  if (app.showDeck && app.run) drawDeckOverlay();
+}
+
+function frame(now) {
+  draw(shotMode ? SHOT_TIME : now / 1000);
+  if (!shotMode) requestAnimationFrame(frame);
+}
+
+if (shotMode) {
+  stageShot(shotMode);
+  draw(SHOT_TIME);
+  document.title = 'shot-ready';
+} else {
+  requestAnimationFrame(frame);
+}

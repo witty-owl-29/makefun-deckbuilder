@@ -1,0 +1,1 @@
+{"description":"Lantern River — a spirit ferryman roguelike deckbuilder","name":"lantern-river","private":true,"scripts":{"playtest":"node tools/playtest.mjs"},"type":"module"}
