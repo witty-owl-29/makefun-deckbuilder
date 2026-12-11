@@ -1,13 +1,8 @@
-// data-keepsakes.js — 50 keepsakes. Triggers: combatStart, turnStart,
-// onKill, passive.
-
 function makeKeepsake(row, index) {
   const [name, rarity, trigger, icon, effectKey, value, text] = row;
   return { id: 'keep-' + index, name, rarity, trigger, icon, effectKey, value, text };
 }
-
 const KEEPSAKE_ROWS = [
-  // Common (21)
   ['Brass Bell', 'common', 'combatStart', 'bell', 'startWard', 6, 'Start each combat with 6 Ward.'],
   ['Paper Koi', 'common', 'combatStart', 'koi', 'startDraw', 1, 'Draw 1 extra card on turn 1.'],
   ['Warm Scarf', 'common', 'onKill', 'charm', 'killHeal', 2, 'Restore 2 Light when a spirit falls.'],
@@ -29,7 +24,6 @@ const KEEPSAKE_ROWS = [
   ['Copper Bell', 'common', 'combatStart', 'bell', 'startWard', 4, 'Start each combat with 4 Ward.'],
   ['Koi Ribbon', 'common', 'onKill', 'koi', 'killHeal', 3, 'Restore 3 Light when a spirit falls.'],
   ['Ember Bead', 'common', 'passive', 'ember', 'burnBonus', 1, 'Burn deals 1 extra damage.'],
-  // Uncommon (16)
   ['Koi Whistle', 'uncommon', 'turnStart', 'koi', 'turnKoi', 3, 'A koi bites the first spirit for 3 each turn.'],
   ['Golden Wick', 'uncommon', 'passive', 'lantern', 'wardCarry', 1, 'Ward no longer fades between turns.'],
   ['Festival Drum', 'uncommon', 'combatStart', 'drum', 'startDraw', 2, 'Draw 2 extra cards on turn 1.'],
@@ -46,7 +40,6 @@ const KEEPSAKE_ROWS = [
   ['Koi Lantern', 'uncommon', 'combatStart', 'koi', 'startDraw', 1, 'Draw 1 extra card on turn 1.'],
   ['Moon Kite', 'uncommon', 'turnStart', 'kite', 'turnDrawEvery3', 1, 'Draw 1 extra card every 3rd turn.'],
   ['Jade Lantern', 'uncommon', 'passive', 'lantern', 'healBonus', 2, 'Healing restores 2 extra Light.'],
-  // Rare (10)
   ['Dawn Lantern', 'rare', 'passive', 'lantern', 'maxOil', 1, 'Gain 1 extra Oil every turn.'],
   ['Twin Koi', 'rare', 'passive', 'koi', 'doubleFirst', 1, 'Your first Attack each combat strikes twice.'],
   ['Phoenix Ember', 'rare', 'passive', 'ember', 'revive', 50, 'Once per run, revive at 50% Light instead of sinking.'],
@@ -57,26 +50,20 @@ const KEEPSAKE_ROWS = [
   ['Serpent Pearl', 'rare', 'passive', 'pearl', 'coinBonus', 14, 'Gain 14 extra Paper Coins after combat.'],
   ['Dawn Kite', 'rare', 'turnStart', 'kite', 'turnStrength', 1, 'Gain 1 Strength each turn.'],
   ['Dawn Mirror', 'rare', 'combatStart', 'mirror', 'startWard', 12, 'Start each combat with 12 Ward.'],
-  // Boss (3) — one offered after each act boss.
   ['Serpent Heart', 'boss', 'passive', 'wave', 'maxOil', 1, 'Gain 1 extra Oil every turn. Spirits hit 1 harder.'],
   ['Dragon Pearl', 'boss', 'turnStart', 'pearl', 'turnStrength', 1, 'Gain 1 Strength each turn. Spirits gain 10% Light.'],
   ['Dawn Bell', 'boss', 'passive', 'bell', 'maxOilDraw', 1, 'Gain 1 Oil and draw 1 extra card each turn.'],
 ];
-
 export const KEEPSAKES = KEEPSAKE_ROWS.map((row, i) => makeKeepsake(row, i));
-
 export function keepsakeByName(name) {
   return KEEPSAKES.find((k) => k.name === name);
 }
-
 export function keepsakesByRarity(rarity) {
   return KEEPSAKES.filter((k) => k.rarity === rarity);
 }
-
 export function keepsakeValue(owned, effectKey) {
   return owned.filter((k) => k.effectKey === effectKey).reduce((sum, k) => sum + k.value, 0);
 }
-
 export function hasKeepsakeEffect(owned, effectKey) {
   return owned.some((k) => k.effectKey === effectKey);
 }

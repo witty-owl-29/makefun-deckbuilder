@@ -1,11 +1,5 @@
-// engine-map.js — seeded branching river maps: 3 acts, 7 node types, a boss
-// at the far end of every act, and no dead ends. The same seed always grows
-// the same river, so runs replay exactly.
-
 import { deriveRng } from './rng.js';
-
 export const NODE_TYPES = ['battle', 'elite', 'event', 'shop', 'shrine', 'treasure', 'boss'];
-
 export const NODE_LABELS = {
   battle: 'Battle',
   elite: 'Elite',
@@ -15,9 +9,7 @@ export const NODE_LABELS = {
   treasure: 'Treasure',
   boss: 'Boss',
 };
-
 export const ACT_NAMES = ['Lantern Reach', 'Paper Rapids', 'Dawn Approach'];
-
 export function generateActMap(seed, act) {
   const rng = deriveRng(seed, 'map-act-' + act);
   const floors = 7;
@@ -43,8 +35,6 @@ export function generateActMap(seed, act) {
     }
     byFloor.push(row);
   }
-  // Connect each node forward: every node reaches the next floor, and every
-  // node on the next floor has at least one way in. No dead ends by design.
   for (let floor = 0; floor < floors - 1; floor++) {
     const current = byFloor[floor];
     const nextRow = byFloor[floor + 1];
@@ -78,7 +68,6 @@ export function generateActMap(seed, act) {
     bossId: boss.id,
   };
 }
-
 function assignNodeTypes(rng, byFloor, act) {
   const middle = [];
   for (let floor = 1; floor < byFloor.length - 1; floor++) middle.push(...byFloor[floor]);
@@ -88,10 +77,7 @@ function assignNodeTypes(rng, byFloor, act) {
     if (shuffled[i]) shuffled[i].type = type;
   });
   for (const node of byFloor[0]) node.type = 'battle';
-  // Elites never sit on floor 1; swap any stray back to battle.
   for (const node of byFloor[1]) if (node.type === 'elite') node.type = 'battle';
-  // Guarantee the promised node types survive the swap: every act keeps at
-  // least one shop, one shrine and one elite on a later floor.
   const all = byFloor.flat();
   for (const needed of ['elite', 'shop', 'shrine']) {
     if (!all.some((n) => n.type === needed)) {
@@ -100,11 +86,9 @@ function assignNodeTypes(rng, byFloor, act) {
     }
   }
 }
-
 export function nodeById(map, id) {
   return map.nodes.find((n) => n.id === id);
 }
-
 export function countPathsToBoss(map) {
   const memo = new Map();
   function pathsFrom(node) {
@@ -117,7 +101,6 @@ export function countPathsToBoss(map) {
   }
   return map.startIds.reduce((sum, id) => sum + pathsFrom(nodeById(map, id)), 0);
 }
-
 export function bossReachable(map) {
   const seen = new Set();
   const queue = [...map.startIds];
@@ -130,18 +113,15 @@ export function bossReachable(map) {
   }
   return false;
 }
-
 export function hasDeadEnd(map) {
   return map.nodes.some((n) => n.id !== map.bossId && n.next.length === 0);
 }
-
 export function countNodeTypes(map) {
   const counts = {};
   for (const type of NODE_TYPES) counts[type] = 0;
   for (const node of map.nodes) counts[node.type] += 1;
   return counts;
 }
-
 export function mapSignature(map) {
   return map.nodes.map((n) => n.id + ':' + n.type + '>' + n.next.join(',')).join('|');
 }

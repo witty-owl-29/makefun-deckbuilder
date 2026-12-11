@@ -1,10 +1,7 @@
-// data-elixirs.js — 20 elixirs for the ferryman's 3-slot belt.
-
 function makeElixir(row, index) {
   const [name, icon, kind, value, price, text] = row;
   return { id: 'elixir-' + index, name, icon, kind, value, price, text };
 }
-
 const ELIXIR_ROWS = [
   ['Ember Tonic', 'ember', 'damageAll', 8, 45, 'Deal 8 damage to ALL spirits.'],
   ['Lantern Oil Flask', 'lantern', 'oil', 2, 40, 'Gain 2 Oil.'],
@@ -27,9 +24,7 @@ const ELIXIR_ROWS = [
   ['Jade Tonic', 'pearl', 'heal', 16, 65, 'Restore 16 Light.'],
   ['Ember Surge', 'ember', 'strength', 3, 75, 'Gain 3 Strength.'],
 ];
-
 export const ELIXIRS = ELIXIR_ROWS.map((row, i) => makeElixir(row, i));
-
 export function elixirByName(name) {
   return ELIXIRS.find((e) => e.name === name);
 }

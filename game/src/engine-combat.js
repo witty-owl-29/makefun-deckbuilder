@@ -1,17 +1,9 @@
-// engine-combat.js — pure combat rules for Lantern River. No DOM, no canvas:
-// the browser game and the Node playtest drive the exact same functions.
-// Turn shape: player turn (Oil refills, draw 5, play cards) -> End Turn ->
-// each living spirit executes the intent it showed -> next player turn.
-
 import { keepsakeValue, hasKeepsakeEffect } from './data-keepsakes.js';
 import { STATUS_CARDS, freshCardInstance } from './data-cards.js';
-
 export const STATUS_NAMES = ['burn', 'soaked', 'weak', 'vulnerable', 'strength', 'glow'];
-
 export function emptyStatuses() {
   return { burn: 0, soaked: 0, weak: 0, vulnerable: 0, strength: 0, glow: 0 };
 }
-
 export function createCombatantState(definition, pressure) {
   const hpScale = 1 + (pressure - 1) * 0.12;
   const maxHp = Math.round(definition.maxHp * hpScale);
@@ -29,7 +21,6 @@ export function createCombatantState(definition, pressure) {
     alive: true,
   };
 }
-
 export function rollIntent(combat, enemy) {
   const table = enemy.phase === 2 && enemy.definition.phaseMoves
     ? enemy.definition.phaseMoves
@@ -44,7 +35,6 @@ export function rollIntent(combat, enemy) {
   };
   return enemy.intent;
 }
-
 export function createCombat(options) {
   const combat = {
     rng: options.rng,
@@ -79,7 +69,6 @@ export function createCombat(options) {
   startPlayerTurn(combat);
   return combat;
 }
-
 function applyCombatStartKeepsakes(combat) {
   const player = combat.player;
   player.ward += keepsakeValue(combat.keepsakes, 'startWard');
@@ -91,11 +80,9 @@ function applyCombatStartKeepsakes(combat) {
     enemy.statuses.soaked += soaked;
   }
 }
-
 export function totalCardsInCombat(combat) {
   return combat.drawPile.length + combat.hand.length + combat.discardPile.length + combat.exhaustPile.length;
 }
-
 export function drawCards(combat, count) {
   let drawn = 0;
   while (drawn < count) {
@@ -111,32 +98,24 @@ export function drawCards(combat, count) {
   }
   return drawn;
 }
-
 function powerValue(combat, key) {
   return combat.player.powers.filter((p) => p.key === key).reduce((s, p) => s + p.value, 0);
 }
-
 function wardCarries(combat) {
   return hasKeepsakeEffect(combat.keepsakes, 'wardCarry') || powerValue(combat, 'wardCarry') > 0;
 }
-
 export function startPlayerTurn(combat) {
   const player = combat.player;
   combat.turn += 1;
   combat.stats.turns = combat.turn;
-  // Ward fades at the start of your turn — except turn 1, where combat-start
-  // Ward from keepsakes was just granted and must survive into the turn.
   if (combat.turn > 1 && !wardCarries(combat)) player.ward = 0;
   player.oil = player.maxOil;
-  // Lantern Glow: Ward-over-time, then decay by 1.
   if (player.statuses.glow > 0) {
     player.ward += player.statuses.glow;
     player.statuses.glow -= 1;
   }
-  // Player Burn ticks at the start of the player's turn.
   tickBurn(combat, null);
   if (combat.over) return;
-  // Powers and keepsakes that fire on turn start.
   player.oil += powerValue(combat, 'oilPower');
   player.statuses.strength += powerValue(combat, 'strengthPower');
   healPlayer(combat, powerValue(combat, 'healPower'));
@@ -157,7 +136,6 @@ export function startPlayerTurn(combat) {
   drawCards(combat, drawCount);
   combat.log.push(`Turn ${combat.turn} begins. Oil ${player.oil}.`);
 }
-
 function tickBurn(combat, enemy) {
   const burnBonus = keepsakeValue(combat.keepsakes, 'burnBonus') + powerValue(combat, 'burnPower');
   if (enemy) {
@@ -175,7 +153,6 @@ function tickBurn(combat, enemy) {
     combat.player.statuses.burn -= 1;
   }
 }
-
 export function computeDamage(combat, base, target, options) {
   const opts = options || {};
   let amount = base;
@@ -186,7 +163,6 @@ export function computeDamage(combat, base, target, options) {
   if (target && opts.koi && target.statuses.soaked > 0) amount = Math.floor(amount * 1.5);
   return Math.max(0, amount);
 }
-
 export function dealDamageToEnemy(combat, enemy, base, options) {
   if (!enemy || !enemy.alive) return 0;
   const opts = options || {};
@@ -201,7 +177,6 @@ export function dealDamageToEnemy(combat, enemy, base, options) {
   checkEnemyDeath(combat, enemy);
   return dealt;
 }
-
 export function checkBossPhase(combat, enemy) {
   if (enemy.definition.phaseMoves && enemy.phase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp / 2) {
     enemy.phase = 2;
@@ -211,14 +186,12 @@ export function checkBossPhase(combat, enemy) {
   }
   return false;
 }
-
 function checkEnemyDeath(combat, enemy) {
   if (enemy.alive && enemy.hp <= 0) {
     enemy.hp = 0;
     enemy.alive = false;
     combat.stats.kills += 1;
     combat.log.push(`${enemy.name} dissolves into lantern light.`);
-    // On-kill keepsakes fire exactly here.
     combat.player.oil += keepsakeValue(combat.keepsakes, 'killOil');
     healPlayer(combat, keepsakeValue(combat.keepsakes, 'killHeal'));
     combat.coinsEarned += keepsakeValue(combat.keepsakes, 'killCoins');
@@ -231,7 +204,6 @@ function checkEnemyDeath(combat, enemy) {
     }
   }
 }
-
 export function healPlayer(combat, amount) {
   if (amount <= 0) return 0;
   const bonus = keepsakeValue(combat.keepsakes, 'healBonus');
@@ -239,7 +211,6 @@ export function healPlayer(combat, amount) {
   combat.player.light = Math.min(combat.player.maxLight, combat.player.light + amount + bonus);
   return combat.player.light - before;
 }
-
 export function damagePlayer(combat, amount, source) {
   const player = combat.player;
   let remaining = amount;
@@ -264,7 +235,6 @@ export function damagePlayer(combat, amount, source) {
   }
   return dealt;
 }
-
 export function applyEffect(combat, effect, target, card) {
   const player = combat.player;
   switch (effect.kind) {
@@ -305,18 +275,15 @@ export function applyEffect(combat, effect, target, card) {
     default: break;
   }
 }
-
 export function canPlayCard(combat, handIndex) {
   const card = combat.hand[handIndex];
   if (!card || combat.over) return false;
   if (card.unplayable) return false;
   return combat.player.oil >= card.cost;
 }
-
 export function cardNeedsTarget(card) {
   return card.effects.some((e) => ['damage', 'damageFromWard', 'burn', 'soaked', 'weak', 'vulnerable'].includes(e.kind));
 }
-
 export function playCard(combat, handIndex, targetIndex) {
   if (!canPlayCard(combat, handIndex)) return false;
   const card = combat.hand[handIndex];
@@ -333,7 +300,6 @@ export function playCard(combat, handIndex, targetIndex) {
   }
   return true;
 }
-
 export function executeIntent(combat, enemy) {
   if (!enemy.alive || combat.over) return;
   const intent = enemy.intent;
@@ -379,7 +345,6 @@ export function executeIntent(combat, enemy) {
     default: break;
   }
 }
-
 function decayTurnStatuses(combat) {
   for (const enemy of combat.enemies) {
     if (enemy.statuses.weak > 0) enemy.statuses.weak -= 1;
@@ -390,13 +355,10 @@ function decayTurnStatuses(combat) {
   if (combat.player.statuses.vulnerable > 0) combat.player.statuses.vulnerable -= 1;
   if (combat.player.statuses.soaked > 0) combat.player.statuses.soaked -= 1;
 }
-
 export function endPlayerTurn(combat) {
   if (combat.over) return;
-  // Unplayed cards are discarded (status cards too).
   combat.discardPile.push(...combat.hand);
   combat.hand = [];
-  // Spirits burn at the end of the player's turn, then act on their intents.
   for (const enemy of combat.enemies.filter((e) => e.alive)) tickBurn(combat, enemy);
   for (const enemy of combat.enemies.filter((e) => e.alive)) {
     if (combat.over) break;
@@ -406,7 +368,6 @@ export function endPlayerTurn(combat) {
   for (const enemy of combat.enemies.filter((e) => e.alive)) rollIntent(combat, enemy);
   if (!combat.over) startPlayerTurn(combat);
 }
-
 export function useElixir(combat, elixir) {
   const player = combat.player;
   switch (elixir.kind) {

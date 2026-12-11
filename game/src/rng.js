@@ -1,7 +1,3 @@
-// rng.js — deterministic seeded random number generation for Lantern River.
-// Every run, map, reward offer and enemy intent derives from one seed so a
-// voyage can be replayed exactly and screenshots can be staged.
-
 export function hashSeedText(text) {
   let h = 2166136261 >>> 0;
   const s = String(text);
@@ -11,7 +7,6 @@ export function hashSeedText(text) {
   }
   return h >>> 0;
 }
-
 export function createRng(seed) {
   let state = (typeof seed === 'number' ? seed >>> 0 : hashSeedText(seed)) || 2654435769;
   function nextFloat() {
@@ -53,7 +48,6 @@ export function createRng(seed) {
   }
   return { nextFloat, nextInt, pick, chance, shuffle, weightedPick, getState: () => state };
 }
-
 export function deriveRng(seed, streamName) {
   return createRng(hashSeedText(String(seed) + '::' + streamName));
 }

@@ -1,8 +1,3 @@
-// data-cards.js — 124 playable cards, each with a "+" upgrade, plus 6
-// status/curse cards. Effect codes: d damage, da all, w Ward, dr draw,
-// o Oil, h heal, b Burn, sk Soaked, wk Weak, vu Vulnerable, st Strength,
-// gl Glow, pw:key:value Power, x Exhaust, koi koi-tagged, c coins.
-
 function parseEffectCode(code) {
   return code.trim().split(/\s+/).filter(Boolean).map((token) => {
     if (token === 'x') return { kind: 'exhaust' };
@@ -21,7 +16,6 @@ function parseEffectCode(code) {
     return { kind: kinds[match[1]], value: Number(match[2]), hits: Number(match[3] || 1) };
   });
 }
-
 function describeEffect(effect) {
   switch (effect.kind) {
     case 'damage': return `Deal ${effect.value}${effect.hits > 1 ? ' x' + effect.hits : ''} damage`;
@@ -44,7 +38,6 @@ function describeEffect(effect) {
     default: return '';
   }
 }
-
 function powerText(key, value) {
   const texts = {
     koiHelper: `Power: a koi bites for ${value} each turn`,
@@ -58,12 +51,10 @@ function powerText(key, value) {
   };
   return texts[key] || 'Power';
 }
-
 function describeEffects(effects) {
   const parts = effects.map(describeEffect).filter(Boolean);
   return parts.join('. ') + '.';
 }
-
 function makeCard(row, index) {
   const [name, cost, type, rarity, icon, fx, upFx] = row;
   const effects = parseEffectCode(fx);
@@ -82,10 +73,7 @@ function makeCard(row, index) {
     upgraded: false,
   };
 }
-
-// [name, cost, type, rarity, icon, effects, upgraded effects]
 const CARD_ROWS = [
-  // Starter pool (10) — the ferryman's first lanterns.
   ['Pole Jab', 1, 'Attack', 'starter', 'pole', 'd6', 'd9'],
   ['Raise Lantern', 1, 'Skill', 'starter', 'lantern', 'w5', 'w8'],
   ['Koi Splash', 1, 'Attack', 'starter', 'koi', 'd4 sk2 koi', 'd6 sk3 koi'],
@@ -96,7 +84,6 @@ const CARD_ROWS = [
   ['Ember Flick', 1, 'Power', 'starter', 'ember', 'pw:burnPower:1', 'pw:burnPower:2'],
   ['Calm Current', 1, 'Skill', 'starter', 'wave', 'w3 h3', 'w5 h5'],
   ['Moonlit Push', 2, 'Attack', 'starter', 'moon', 'd11', 'd15'],
-  // Common (47): 20 Attack, 18 Skill, 9 Power.
   ['Lantern Swing', 1, 'Attack', 'common', 'lantern', 'd7', 'd10'],
   ['Double Paddle', 1, 'Attack', 'common', 'pole', 'd4*2', 'd5*2'],
   ['Koi Nip', 0, 'Attack', 'common', 'koi', 'd3 koi', 'd5 koi'],
@@ -144,7 +131,6 @@ const CARD_ROWS = [
   ['Reed Mend', 1, 'Skill', 'common', 'reed', 'h5 w2', 'h7 w3'],
   ['Glow Charm', 1, 'Power', 'common', 'charm', 'pw:healPower:1', 'pw:healPower:2'],
   ['Tide Guard', 1, 'Power', 'common', 'tide', 'pw:thornsPower:1 w2', 'pw:thornsPower:2 w3'],
-  // Uncommon (43): 17 Attack, 16 Skill, 10 Power.
   ['Serpent Coil', 2, 'Attack', 'uncommon', 'wave', 'd8 vu2', 'd11 vu3'],
   ['Blazing Lantern', 2, 'Attack', 'uncommon', 'lantern', 'd10 b3', 'd13 b4'],
   ['Koi Torpedo', 2, 'Attack', 'uncommon', 'koi', 'd13 koi', 'd17 koi'],
@@ -188,7 +174,6 @@ const CARD_ROWS = [
   ['Bell Guard', 2, 'Skill', 'uncommon', 'bell', 'w13 gl1', 'w16 gl2'],
   ['Ember Choir', 2, 'Power', 'uncommon', 'ember', 'pw:burnPower:1 pw:healPower:1', 'pw:burnPower:2 pw:healPower:1'],
   ['Tide Power', 2, 'Power', 'uncommon', 'tide', 'pw:koiHelper:3 w4', 'pw:koiHelper:5 w5'],
-  // Rare (24): 8 Attack, 9 Skill, 7 Power.
   ['Dawn Gate Slam', 3, 'Attack', 'rare', 'gong', 'd24', 'd32'],
   ['Thousand Lanterns', 3, 'Attack', 'rare', 'lantern', 'da12 b3', 'da16 b4'],
   ['River Serpent Strike', 2, 'Attack', 'rare', 'wave', 'd10*2 vu2', 'd13*2 vu2'],
@@ -214,9 +199,7 @@ const CARD_ROWS = [
   ['Serpent Ward', 3, 'Skill', 'rare', 'wave', 'w20 st1', 'w26 st2'],
   ['Eternal Bell', 3, 'Power', 'rare', 'bell', 'pw:drawPower:1 pw:oilPower:1', 'pw:drawPower:1 pw:oilPower:1 w6'],
 ];
-
 export const CARD_POOL = CARD_ROWS.map((row, i) => makeCard(row, i));
-
 export const STATUS_CARD_ROWS = [
   ['Soaked Boots', 'status', 'wave', 'Unplayable. Soggy and slow.'],
   ['Dimmed Wick', 'status', 'lantern', 'Unplayable. Your light sputters.'],
@@ -225,7 +208,6 @@ export const STATUS_CARD_ROWS = [
   ['Paper Ash', 'status', 'ember', 'Unplayable. Cold ash in the boat.'],
   ['Heavy Silt', 'curse', 'tide', 'Unplayable. The riverbed drags.'],
 ];
-
 export const STATUS_CARDS = STATUS_CARD_ROWS.map((row, i) => ({
   id: 'status-' + i,
   name: row[0],
@@ -240,22 +222,17 @@ export const STATUS_CARDS = STATUS_CARD_ROWS.map((row, i) => ({
   upgraded: false,
   unplayable: true,
 }));
-
 export function cardByName(name) {
   return CARD_POOL.find((c) => c.name === name);
 }
-
 let instanceCounter = 0;
-
 export function freshCardInstance(definition) {
   instanceCounter += 1;
   return { ...definition, upgraded: false, uid: definition.id + '#' + instanceCounter };
 }
-
 export function upgradedCopy(card) {
   return { ...card, name: card.name.replace(/\+$/, '') + '+', upgraded: true, effects: card.upEffects, text: card.upText };
 }
-
 export function starterDeckNames() {
   return [
     'Pole Jab', 'Pole Jab', 'Pole Jab', 'Pole Jab',
@@ -263,15 +240,12 @@ export function starterDeckNames() {
     'Koi Splash', 'Festival Bell',
   ];
 }
-
 export function buildStarterDeck() {
   return starterDeckNames().map((name) => freshCardInstance(cardByName(name)));
 }
-
 export function rarityWeight(rarity) {
   return { starter: 6, common: 55, uncommon: 30, rare: 9 }[rarity] || 1;
 }
-
 export function countCardsBy(field, value) {
   return CARD_POOL.filter((c) => c[field] === value).length;
 }

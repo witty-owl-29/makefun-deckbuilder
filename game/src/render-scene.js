@@ -1,7 +1,3 @@
-// render-scene.js — the Lantern River itself: a three-layer parallax scene
-// (moon and temples far away, boat and spirits on the water, reeds in front)
-// with lantern glow, water reflections and long soft shadows. Pure canvas 2D.
-
 export const PALETTE = {
   deep: '#0B2A3C',
   water: '#12455E',
@@ -16,7 +12,6 @@ export const PALETTE = {
   wood: '#6B4226',
   woodDark: '#4A2C17',
 };
-
 export function drawSkyAndWater(ctx, w, h, t) {
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
   sky.addColorStop(0, '#071E2E');
@@ -35,7 +30,6 @@ export function drawSkyAndWater(ctx, w, h, t) {
   drawDistantLanterns(ctx, w, h, t);
   drawWaterRipples(ctx, w, h, t);
 }
-
 function drawMoon(ctx, x, y, r) {
   const halo = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 3.2);
   halo.addColorStop(0, 'rgba(255,246,229,0.35)');
@@ -54,7 +48,6 @@ function drawMoon(ctx, x, y, r) {
   ctx.arc(x + r * 0.25, y + r * 0.3, r * 0.11, 0, Math.PI * 2);
   ctx.fill();
 }
-
 function drawTempleSilhouettes(ctx, w, h) {
   ctx.fillStyle = 'rgba(6,24,36,0.9)';
   const baseY = h * 0.56;
@@ -71,7 +64,6 @@ function drawTempleSilhouettes(ctx, w, h) {
   ctx.closePath();
   ctx.fill();
 }
-
 function drawPagoda(ctx, x, baseY, width, height) {
   const tiers = 3;
   for (let i = 0; i < tiers; i++) {
@@ -87,7 +79,6 @@ function drawPagoda(ctx, x, baseY, width, height) {
   }
   ctx.fillRect(x - 2, baseY - height - 16, 4, 16);
 }
-
 function drawDistantLanterns(ctx, w, h, t) {
   for (let i = 0; i < 26; i++) {
     const seedX = ((i * 173) % 100) / 100;
@@ -108,7 +99,6 @@ function drawDistantLanterns(ctx, w, h, t) {
     ctx.fill();
   }
 }
-
 function drawWaterRipples(ctx, w, h, t) {
   ctx.strokeStyle = 'rgba(255,246,229,0.13)';
   ctx.lineWidth = 2;
@@ -122,7 +112,6 @@ function drawWaterRipples(ctx, w, h, t) {
     ctx.stroke();
   }
 }
-
 export function drawReflection(ctx, x, y, width, color) {
   const grad = ctx.createLinearGradient(0, y, 0, y + 90);
   grad.addColorStop(0, color);
@@ -134,7 +123,6 @@ export function drawReflection(ctx, x, y, width, color) {
   ctx.fill();
   ctx.globalAlpha = 1;
 }
-
 export function drawLantern(ctx, x, y, size, t, flickerSeed) {
   const flicker = 0.9 + 0.1 * Math.sin(t * 6 + (flickerSeed || 0));
   const halo = ctx.createRadialGradient(x, y, 0, x, y, size * 3.4 * flicker);
@@ -162,7 +150,6 @@ export function drawLantern(ctx, x, y, size, t, flickerSeed) {
   ctx.ellipse(x, y, size * 0.3, size * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
 }
-
 export function drawBoat(ctx, x, y, scale, t, ward) {
   const bob = Math.sin(t * 1.4) * 3;
   const by = y + bob;
@@ -171,7 +158,6 @@ export function drawBoat(ctx, x, y, scale, t, ward) {
   ctx.beginPath();
   ctx.ellipse(x, by + 30 * scale, 130 * scale, 14 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Hull with a long shadow side.
   ctx.fillStyle = PALETTE.woodDark;
   ctx.beginPath();
   ctx.moveTo(x - 130 * scale, by);
@@ -196,7 +182,6 @@ export function drawBoat(ctx, x, y, scale, t, ward) {
     ctx.lineTo(x + i * 38 * scale, by + 30 * scale);
     ctx.stroke();
   }
-  // Mast with three lit lanterns and keepsake charms.
   ctx.strokeStyle = PALETTE.woodDark;
   ctx.lineWidth = 5 * scale;
   ctx.beginPath();
@@ -210,8 +195,6 @@ export function drawBoat(ctx, x, y, scale, t, ward) {
   drawLantern(ctx, x - 40 * scale, by - 88 * scale, 13 * scale, t, 1);
   drawLantern(ctx, x + 10 * scale, by - 94 * scale, 15 * scale, t, 2);
   drawLantern(ctx, x + 60 * scale, by - 88 * scale, 13 * scale, t, 3);
-  // Ferryman: teal coat, cream sash, wide festival hat, long pole, and a
-  // big lit lantern on the prow so the silhouette reads at thumbnail size.
   ctx.strokeStyle = '#0E2233';
   ctx.lineWidth = 6 * scale;
   ctx.beginPath();
@@ -258,7 +241,6 @@ export function drawBoat(ctx, x, y, scale, t, ward) {
     ctx.stroke();
   }
 }
-
 export function drawSpirit(ctx, x, y, scale, shape, t, hitFlash) {
   const bob = Math.sin(t * 1.8 + x * 0.01) * 4;
   const sy = y + bob;
@@ -282,7 +264,6 @@ export function drawSpirit(ctx, x, y, scale, shape, t, hitFlash) {
   }
   ctx.restore();
 }
-
 function spiritColor(shape) {
   const colors = {
     serpent: '#2E8B7A', dragon: '#C94F38', mask: '#E8DCC3', kite: '#7A5FBF',
@@ -294,7 +275,6 @@ function spiritColor(shape) {
   };
   return colors[shape] || '#7A8CA3';
 }
-
 function drawMaskSpirit(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -325,17 +305,14 @@ function drawMaskSpirit(ctx, x, y, s, color) {
   ctx.closePath();
   ctx.fill();
 }
-
 function drawSerpent(ctx, x, y, s, color) {
   ctx.lineCap = 'round';
-  // Second coil breaking the surface behind the neck.
   ctx.strokeStyle = color;
   ctx.lineWidth = 22 * s;
   ctx.beginPath();
   ctx.moveTo(x - 108 * s, y + 58 * s);
   ctx.quadraticCurveTo(x - 84 * s, y + 22 * s, x - 52 * s, y + 44 * s);
   ctx.stroke();
-  // Main neck, thick with a pale belly.
   ctx.lineWidth = 36 * s;
   ctx.beginPath();
   ctx.moveTo(x - 70 * s, y + 56 * s);
@@ -349,7 +326,6 @@ function drawSerpent(ctx, x, y, s, color) {
   ctx.quadraticCurveTo(x - 18 * s, y + 4 * s, x + 4 * s, y - 32 * s);
   ctx.quadraticCurveTo(x + 22 * s, y - 64 * s, x + 42 * s, y - 84 * s);
   ctx.stroke();
-  // Belly bands and back scales.
   ctx.strokeStyle = 'rgba(11,42,60,0.35)';
   ctx.lineWidth = 3 * s;
   for (let i = 0; i < 5; i++) {
@@ -370,7 +346,6 @@ function drawSerpent(ctx, x, y, s, color) {
     ctx.closePath();
     ctx.fill();
   }
-  // Head with jaw, fangs, whiskers and a glowing eye.
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(x + 58 * s, y - 98 * s, 36 * s, 25 * s, 0.25, 0, Math.PI * 2);
@@ -420,7 +395,6 @@ function drawSerpent(ctx, x, y, s, color) {
   ctx.beginPath();
   ctx.arc(x + 70 * s, y - 104 * s, 2.6 * s, 0, Math.PI * 2);
   ctx.fill();
-  // Nostril spray and splash rings.
   ctx.fillStyle = 'rgba(191,232,248,0.9)';
   [[98, -102], [106, -108], [102, -96], [112, -100]].forEach(([dx, dy]) => {
     ctx.beginPath();
@@ -436,7 +410,6 @@ function drawSerpent(ctx, x, y, s, color) {
   ctx.ellipse(x - 44 * s, y + 60 * s, 84 * s, 15 * s, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
-
 function drawDragon(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -474,7 +447,6 @@ function drawDragon(ctx, x, y, s, color) {
   ctx.arc(x, y + 14 * s, 34 * s, Math.PI * 0.15, Math.PI * 0.85);
   ctx.stroke();
 }
-
 function drawKiteSpirit(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -496,7 +468,6 @@ function drawKiteSpirit(ctx, x, y, s, color) {
   ctx.quadraticCurveTo(x - 18 * s, y + 74 * s, x + 10 * s, y + 100 * s);
   ctx.stroke();
 }
-
 function drawKoiSpirit(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -517,7 +488,6 @@ function drawKoiSpirit(ctx, x, y, s, color) {
   ctx.arc(x + 42 * s, y - 10 * s, 5 * s, 0, Math.PI * 2);
   ctx.fill();
 }
-
 function drawWardenSpirit(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -551,7 +521,6 @@ function drawWardenSpirit(ctx, x, y, s, color) {
   ctx.lineTo(x + 46 * s, y + 40 * s);
   ctx.stroke();
 }
-
 function drawMoonSpirit(ctx, x, y, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -566,7 +535,6 @@ function drawMoonSpirit(ctx, x, y, s, color) {
   ctx.arc(x - 22 * s, y - 8 * s, 6 * s, 0, Math.PI * 2);
   ctx.fill();
 }
-
 function drawWraithSpirit(ctx, x, y, s, color, shape) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -604,7 +572,18 @@ function drawWraithSpirit(ctx, x, y, s, color, shape) {
     ctx.fill();
   }
 }
-
+export function drawSceneDepth(ctx, w, h, t) {
+  for (const [lx, ly, s] of [[512, 486, 1], [1018, 496, 0.85]]) {
+    drawReflection(ctx, lx, ly + 18 * s, 30 * s, 'rgba(255,179,71,0.7)');
+    ctx.fillStyle = '#1B3A4E';
+    for (const [rx, ry, rw, rh] of [[-5, -34, 10, 40], [-14, -52, 28, 6], [-12, 4, 24, 6]]) ctx.fillRect(lx + rx * s, ly + ry * s, rw * s, rh * s);
+    drawLantern(ctx, lx, ly - 42 * s, 10 * s, t, lx);
+  }
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = `rgba(255,225,150,${0.34 + 0.41 * Math.abs(Math.sin(t * 1.3 + i * 2.9))})`;
+    ctx.beginPath(); ctx.arc(((i * 173) % w) + Math.sin(t * 0.7 + i * 1.7) * 14, 210 + ((i * 97) % 300) + Math.cos(t * 0.9 + i * 2.3) * 9, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+}
 export function drawForegroundReeds(ctx, w, h, t) {
   ctx.strokeStyle = 'rgba(10,40,38,0.95)';
   ctx.lineWidth = 5;
@@ -629,7 +608,6 @@ export function drawForegroundReeds(ctx, w, h, t) {
     ctx.fill();
   });
 }
-
 export function drawKoiCompanion(ctx, x, y, t) {
   const swim = Math.sin(t * 2.2) * 6;
   ctx.fillStyle = '#E8833A';

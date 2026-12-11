@@ -1,11 +1,7 @@
-// data-events.js — 18 branching river events with deterministic outcomes:
-// coins, light, card, curse, keepsake, upgrade, remove, elixir.
-
 function makeEvent(row, index) {
   const [title, text, choices] = row;
   return { id: 'event-' + index, title, text, choices };
 }
-
 const EVENT_ROWS = [
   ['Stranded Spirit', 'A small spirit clings to a reed, begging a ride to the far bank.', [
     { label: 'Ferry it across (+45 coins)', outcome: { coins: 45 } },
@@ -90,9 +86,7 @@ const EVENT_ROWS = [
     { label: 'Take its oil (gain an elixir, lose 5 Light)', outcome: { elixir: 1, light: -5 } },
   ]],
 ];
-
 export const EVENTS = EVENT_ROWS.map((row, i) => makeEvent(row, i));
-
 export function eventByIndex(index) {
   return EVENTS[((index % EVENTS.length) + EVENTS.length) % EVENTS.length];
 }

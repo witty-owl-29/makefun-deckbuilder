@@ -1,7 +1,3 @@
-// engine-run.js — one night's voyage: run state, rewards, the shop, shrines,
-// events, boss rewards, the run summary, and meta unlocks (ferryman loadouts
-// and Dawn Pressure 1-5). Pure logic shared by the game and the playtest.
-
 import { deriveRng } from './rng.js';
 import { CARD_POOL, STATUS_CARDS, cardByName, freshCardInstance, upgradedCopy, buildStarterDeck, rarityWeight } from './data-cards.js';
 import { KEEPSAKES, keepsakesByRarity, keepsakeValue } from './data-keepsakes.js';
@@ -10,19 +6,15 @@ import { EVENTS } from './data-events.js';
 import { enemiesForAct, bossForAct } from './data-enemies.js';
 import { generateActMap } from './engine-map.js';
 import { createCombat } from './engine-combat.js';
-
 export const LOADOUTS = [
   { id: 'amber', name: 'Amber Ferryman', startKeepsake: 'Brass Bell', signatureCards: ['Koi Splash', 'Festival Bell'], unlockHint: 'Ready to sail' },
   { id: 'jade', name: 'Jade Ferryman', startKeepsake: 'Golden Wick', signatureCards: ['Mirror Calm', 'Wave Dancer'], unlockHint: 'Win Act 1 to unlock' },
   { id: 'dawn', name: 'Dawn Ferryman', startKeepsake: 'Dawn Lantern', signatureCards: ['Moonlit Ambush', 'Lantern Chain'], unlockHint: 'Win a full run to unlock' },
 ];
-
 export const PRESSURE_LEVELS = [1, 2, 3, 4, 5];
-
 export function createMeta() {
   return { unlockedLoadouts: ['amber'], act1Wins: 0, runWins: 0, runsPlayed: 0 };
 }
-
 export function pressureModifiers(pressure) {
   return {
     enemyHpScale: 1 + (pressure - 1) * 0.12,
@@ -30,7 +22,6 @@ export function pressureModifiers(pressure) {
     label: 'Dawn Pressure ' + pressure,
   };
 }
-
 export function createRun(seed, loadoutId, pressure) {
   const loadout = LOADOUTS.find((l) => l.id === loadoutId) || LOADOUTS[0];
   const run = {
@@ -59,13 +50,11 @@ export function createRun(seed, loadoutId, pressure) {
   run.light = run.maxLight;
   return run;
 }
-
 export function reachableNodeIds(run) {
   if (!run.currentNodeId) return run.map.startIds.slice();
   const current = run.map.nodes.find((n) => n.id === run.currentNodeId);
   return current ? current.next.slice() : [];
 }
-
 export function moveToNode(run, nodeId) {
   const node = run.map.nodes.find((n) => n.id === nodeId);
   if (!node) return null;
@@ -75,7 +64,6 @@ export function moveToNode(run, nodeId) {
   run.shrineUsed = false;
   return node;
 }
-
 export function encounterForNode(run, node) {
   const rng = deriveRng(run.seed + ':' + node.id, 'encounter');
   if (node.type === 'boss') return [bossForAct(run.act)];
@@ -86,7 +74,6 @@ export function encounterForNode(run, node) {
   for (let i = 0; i < count; i++) picks.push(rng.pick(normals));
   return picks;
 }
-
 export function startNodeCombat(run, node) {
   const rng = deriveRng(run.seed + ':' + node.id, 'combat');
   return createCombat({
@@ -99,7 +86,6 @@ export function startNodeCombat(run, node) {
     pressure: run.pressure,
   });
 }
-
 export function finishCombat(run, combat, node) {
   run.light = combat.player.light;
   run.stats.cardsPlayed += combat.stats.cardsPlayed;
@@ -114,7 +100,6 @@ export function finishCombat(run, combat, node) {
     run.victory = false;
   }
 }
-
 export function rollCardReward(run, nodeType) {
   const rng = deriveRng(run.seed + ':' + (run.currentNodeId || 'reward') + ':' + run.stats.combatsWon, 'reward');
   const pool = CARD_POOL.filter((c) => c.rarity !== 'starter' || rng.chance(0.3));
@@ -132,7 +117,6 @@ export function rollCardReward(run, nodeType) {
   const coins = baseCoins + rng.nextInt(0, 18) + keepsakeValue(run.keepsakes, 'coinBonus');
   return { cards: offers, coins, elixir: rng.chance(0.35) ? rng.pick(ELIXIRS) : null };
 }
-
 export function rollKeepsakeReward(run, rarity) {
   const rng = deriveRng(run.seed + ':' + run.currentNodeId + ':' + run.keepsakes.length, 'keepsake');
   const owned = new Set(run.keepsakes.map((k) => k.id));
@@ -141,12 +125,10 @@ export function rollKeepsakeReward(run, rarity) {
   const shuffled = rng.shuffle(pool);
   return rarity === 'boss' ? shuffled.slice(0, 3) : shuffled.slice(0, 1);
 }
-
 export function gainCard(run, card) {
   run.deck.push(card);
   run.stats.cardsGained += 1;
 }
-
 export function gainKeepsake(run, keepsake) {
   run.keepsakes.push(keepsake);
   if (keepsake.effectKey === 'maxLight') {
@@ -154,31 +136,23 @@ export function gainKeepsake(run, keepsake) {
     run.light += keepsake.value;
   }
 }
-
 export function gainElixir(run, elixir) {
   if (run.elixirs.length >= 3) return false;
   run.elixirs.push(elixir);
   return true;
 }
-
-// --- Shop -----------------------------------------------------------------
-
 export function cardPrice(card) {
   return { starter: 45, common: 50, uncommon: 75, rare: 130 }[card.rarity] || 50;
 }
-
 export function shopDiscount(run) {
   return Math.min(40, keepsakeValue(run.keepsakes, 'shopDiscount'));
 }
-
 export function discountedPrice(run, price) {
   return Math.round(price * (1 - shopDiscount(run) / 100));
 }
-
 export function removalPrice(run) {
   return 75 + run.removalCount * 25;
 }
-
 export function generateShop(run) {
   const rng = deriveRng(run.seed + ':' + run.currentNodeId, 'shop');
   const pool = CARD_POOL.filter((c) => c.rarity !== 'starter');
@@ -188,7 +162,6 @@ export function generateShop(run) {
   const keepsakeOffer = keepsakePool.length ? { keepsake: rng.pick(keepsakePool), price: 150, sold: false } : null;
   return { cards, elixirs, keepsake: keepsakeOffer, removal: { price: removalPrice(run), sold: false } };
 }
-
 export function buyShopCard(run, shop, index) {
   const offer = shop.cards[index];
   if (!offer || offer.sold) return false;
@@ -199,7 +172,6 @@ export function buyShopCard(run, shop, index) {
   gainCard(run, offer.card);
   return true;
 }
-
 export function buyShopElixir(run, shop, index) {
   const offer = shop.elixirs[index];
   if (!offer || offer.sold || run.elixirs.length >= 3) return false;
@@ -210,7 +182,6 @@ export function buyShopElixir(run, shop, index) {
   gainElixir(run, offer.elixir);
   return true;
 }
-
 export function buyShopKeepsake(run, shop) {
   const offer = shop.keepsake;
   if (!offer || offer.sold) return false;
@@ -221,7 +192,6 @@ export function buyShopKeepsake(run, shop) {
   gainKeepsake(run, offer.keepsake);
   return true;
 }
-
 export function buyCardRemoval(run, shop, deckIndex) {
   const price = discountedPrice(run, shop.removal.price);
   if (shop.removal.sold || run.coins < price || deckIndex < 0 || deckIndex >= run.deck.length) return false;
@@ -231,9 +201,6 @@ export function buyCardRemoval(run, shop, deckIndex) {
   run.deck.splice(deckIndex, 1);
   return true;
 }
-
-// --- Shrine ---------------------------------------------------------------
-
 export function shrineHeal(run) {
   if (run.shrineUsed) return false;
   run.shrineUsed = true;
@@ -241,7 +208,6 @@ export function shrineHeal(run) {
   run.light = Math.min(run.maxLight, run.light + amount);
   return true;
 }
-
 export function shrineUpgrade(run, deckIndex) {
   if (run.shrineUsed) return false;
   const card = run.deck[deckIndex];
@@ -253,14 +219,10 @@ export function shrineUpgrade(run, deckIndex) {
   }
   return true;
 }
-
-// --- Events ---------------------------------------------------------------
-
 export function pickEvent(run, node) {
   const rng = deriveRng(run.seed + ':' + node.id, 'event');
   return rng.pick(EVENTS);
 }
-
 export function applyEventChoice(run, event, choiceIndex) {
   const choice = event.choices[choiceIndex];
   if (!choice) return false;
@@ -293,9 +255,6 @@ export function applyEventChoice(run, event, choiceIndex) {
   }
   return { before, after: { coins: run.coins, light: run.light, deck: run.deck.length, keepsakes: run.keepsakes.length } };
 }
-
-// --- Act flow, summary, meta ----------------------------------------------
-
 export function advanceAct(run) {
   if (run.act >= 3) {
     run.over = true;
@@ -308,7 +267,6 @@ export function advanceAct(run) {
   run.light = Math.min(run.maxLight, run.light + Math.floor(run.maxLight * 0.25));
   return 'next-act';
 }
-
 export function runSummary(run) {
   const score = run.stats.kills * 25 + run.stats.combatsWon * 60 + run.floorReached * 40 + (run.victory ? 500 : 0);
   return {
@@ -327,7 +285,6 @@ export function runSummary(run) {
     score,
   };
 }
-
 export function applyMetaUnlocks(meta, run) {
   meta.runsPlayed += 1;
   if (run.act >= 2 || run.victory) {
