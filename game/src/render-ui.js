@@ -61,16 +61,18 @@ export function drawChip(ctx, x, y, label, value, accent) {
   return w;
 }
 
-export function drawBadge(ctx, x, y, text, accent) {
-  setFont(ctx, FONT_DISPLAY, 25);
-  const w = ctx.measureText(text).width + 36;
+export function drawBadge(ctx, x, y, text, accent, size) {
+  const fs = size || 25;
+  setFont(ctx, FONT_DISPLAY, fs);
+  const w = ctx.measureText(text).width + 32;
+  const h = fs + 20;
   ctx.fillStyle = 'rgba(8,30,44,0.94)';
-  roundRectPath(ctx, x, y, w, 46, 23);
+  roundRectPath(ctx, x, y, w, h, h / 2);
   ctx.fill();
   ctx.strokeStyle = accent || PALETTE.gold;
   ctx.lineWidth = 3;
   ctx.stroke();
-  drawText(ctx, text, x + w / 2, y + 24, 25, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, text, x + w / 2, y + h / 2 + 1, fs, PALETTE.cream, 'center', FONT_DISPLAY);
   return w;
 }
 
@@ -123,6 +125,13 @@ export function drawIntentBubble(ctx, x, y, intent) {
   ctx.strokeStyle = PALETTE.cream;
   ctx.lineWidth = 2.5;
   ctx.stroke();
+  ctx.fillStyle = intent.kind === 'attack' ? PALETTE.coral : '#17506E';
+  ctx.beginPath();
+  ctx.moveTo(x - 9, y + 44);
+  ctx.lineTo(x + 9, y + 44);
+  ctx.lineTo(x, y + 58);
+  ctx.closePath();
+  ctx.fill();
   drawText(ctx, label, x, y + 24, 24, PALETTE.cream, 'center', FONT_DISPLAY);
 }
 
@@ -380,14 +389,28 @@ function drawPlainText(ctx, text, x, y, size, color, align, template) {
   ctx.fillText(text, x, y);
 }
 
-function fitNameSize(ctx, name, maxWidth) {
-  let size = 19;
+function fitNameSize(ctx, name, maxWidth, start) {
+  let size = start || 19;
   setFont(ctx, FONT_DISPLAY, size);
-  while (ctx.measureText(name).width > maxWidth && size > 11) {
+  while (ctx.measureText(name).width > maxWidth && size > 10) {
     size -= 1;
     setFont(ctx, FONT_DISPLAY, size);
   }
   return size;
+}
+
+function nameLines(ctx, name, maxWidth, size) {
+  setFont(ctx, FONT_DISPLAY, size);
+  if (ctx.measureText(name).width <= maxWidth) return [name];
+  const words = name.split(' ');
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const wide = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+    if (!best || wide < best.wide) best = { wide, lines: [a, b] };
+  }
+  return best ? best.lines : [name];
 }
 
 export function drawCard(ctx, card, x, y, w, h, options) {
@@ -411,50 +434,62 @@ export function drawCard(ctx, card, x, y, w, h, options) {
     roundRectPath(ctx, 0, 0, w, h, 14);
     ctx.fill();
   }
-  // Name band: text sits right of the cost pip and shrinks to fit. Compact
-  // shelf cards wrap the name over two lines instead.
+  // Name band: two lines at most, fitted by width so the full name always
+  // shows. The cost pip sits in the band's left corner, clear of the text.
+  const compact = h < 170;
+  const bandH = compact ? 46 : 50;
   ctx.fillStyle = card.type === 'Attack' ? '#B84A32' : card.type === 'Power' ? '#7A5FBF' : card.unplayable ? '#5B6B76' : '#1B6B7E';
-  roundRectPath(ctx, 6, 6, w - 12, h < 170 ? 44 : 34, 9);
+  roundRectPath(ctx, 6, 6, w - 12, bandH, 9);
   ctx.fill();
-  if (h < 170) {
-    const words = card.name.split(' ');
-    const mid = Math.ceil(words.length / 2);
-    const line1 = words.slice(0, mid).join(' ');
-    const line2 = words.slice(mid).join(' ');
-    drawPlainText(ctx, line1, (w + 40) / 2, line2 ? 19 : 28, 11, PALETTE.cream, 'center', FONT_DISPLAY);
-    if (line2) drawPlainText(ctx, line2, (w + 40) / 2, 34, 11, PALETTE.cream, 'center', FONT_DISPLAY);
+  const nameMax = w - (compact ? 44 : 52);
+  let nameSize = compact ? 14 : 17;
+  let lines = nameLines(ctx, card.name, nameMax, nameSize);
+  const widest = Math.max(...lines.map((l) => { setFont(ctx, FONT_DISPLAY, nameSize); return ctx.measureText(l).width; }));
+  if (widest > nameMax) {
+    nameSize = fitNameSize(ctx, lines.reduce((a, b) => (a.length > b.length ? a : b)), nameMax, nameSize);
+    lines = nameLines(ctx, card.name, nameMax, nameSize);
+  }
+  const nameX = w / 2 + (compact ? 13 : 16);
+  if (lines.length === 1) {
+    drawPlainText(ctx, lines[0], nameX, 6 + bandH / 2, nameSize, PALETTE.cream, 'center', FONT_DISPLAY);
   } else {
-    const nameSize = fitNameSize(ctx, card.name, w - 88);
-    drawPlainText(ctx, card.name, (w + 26) / 2, 24, nameSize, PALETTE.cream, 'center', FONT_DISPLAY);
+    drawPlainText(ctx, lines[0], nameX, 6 + bandH / 2 - 11, nameSize, PALETTE.cream, 'center', FONT_DISPLAY);
+    drawPlainText(ctx, lines[1], nameX, 6 + bandH / 2 + 12, nameSize, PALETTE.cream, 'center', FONT_DISPLAY);
   }
   // Cost pip.
   ctx.fillStyle = PALETTE.amber;
   ctx.beginPath();
-  ctx.arc(24, 24, 17, 0, Math.PI * 2);
+  ctx.arc(compact ? 20 : 23, 6 + bandH / 2, compact ? 14 : 16, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 2;
   ctx.stroke();
-  drawPlainText(ctx, card.unplayable ? '—' : String(card.cost), 24, 25, 19, PALETTE.ink, 'center', FONT_DISPLAY);
+  drawPlainText(ctx, card.unplayable ? '—' : String(card.cost), compact ? 20 : 23, 7 + bandH / 2, compact ? 16 : 18, PALETTE.ink, 'center', FONT_DISPLAY);
   // Art window.
   ctx.fillStyle = '#DDEBF2';
-  const artY = h < 170 ? 56 : 48;
-  roundRectPath(ctx, 12, artY, w - 24, h * 0.34, 10);
+  const artY = 6 + bandH + 6;
+  const artH = compact ? h - artY - 30 : Math.round(h * 0.23);
+  roundRectPath(ctx, 12, artY, w - 24, artH, 10);
   ctx.fill();
-  drawCardIcon(ctx, card.icon, w / 2, artY + h * 0.17, h * 0.2, opts.t || 0);
-  if (h < 170) {
+  drawCardIcon(ctx, card.icon, w / 2, artY + artH / 2, Math.min(artH * 0.62, w * 0.3), opts.t || 0);
+  if (compact) {
     // Compact card (shop shelf): name, icon and type only — rules text
     // would spill, so the price tag below carries the information.
-    drawPlainText(ctx, card.type, w / 2, h - 16, 14, '#41505C', 'center');
+    drawPlainText(ctx, card.type, w / 2, h - 15, 14, '#41505C', 'center');
     ctx.restore();
     return { x, y, w, h, card };
   }
-  // Type line.
-  drawPlainText(ctx, `${card.type} · ${card.rarity}`, w / 2 - 6, 56 + h * 0.34, 14, '#41505C', 'center');
-  // Rules text (fixed zone, wrapped, never shrunk below 15px).
-  const lines = wrapText(ctx, card.text, w - 46, 15);
-  lines.forEach((line, i) => {
-    drawPlainText(ctx, line, w / 2 - 6, 84 + h * 0.34 + i * 19, 15, PALETTE.ink, 'center');
+  // Type line, then rules text in its own fixed zone with bottom margin.
+  const typeY = artY + artH + 15;
+  drawPlainText(ctx, `${card.type} · ${card.rarity}`, w / 2, typeY, 14, '#41505C', 'center');
+  let ruleSize = 15;
+  let ruleLines = wrapText(ctx, card.text, w - 30, ruleSize);
+  if (ruleLines.length > 3) {
+    ruleSize = 13;
+    ruleLines = wrapText(ctx, card.text, w - 30, ruleSize);
+  }
+  ruleLines.slice(0, 4).forEach((line, i) => {
+    drawPlainText(ctx, line, w / 2, typeY + 20 + i * (ruleSize + 3), ruleSize, PALETTE.ink, 'center');
   });
   if (card.upgraded) {
     ctx.fillStyle = PALETTE.gold;

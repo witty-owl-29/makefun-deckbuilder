@@ -210,28 +210,46 @@ export function drawBoat(ctx, x, y, scale, t, ward) {
   drawLantern(ctx, x - 40 * scale, by - 88 * scale, 13 * scale, t, 1);
   drawLantern(ctx, x + 10 * scale, by - 94 * scale, 15 * scale, t, 2);
   drawLantern(ctx, x + 60 * scale, by - 88 * scale, 13 * scale, t, 3);
-  // Ferryman silhouette with pole.
-  ctx.fillStyle = '#0E2233';
+  // Ferryman: teal coat, cream sash, wide festival hat, long pole, and a
+  // big lit lantern on the prow so the silhouette reads at thumbnail size.
+  ctx.strokeStyle = '#0E2233';
+  ctx.lineWidth = 6 * scale;
   ctx.beginPath();
-  ctx.arc(x - 52 * scale, by - 52 * scale, 11 * scale, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(x - 40 * scale, by - 58 * scale);
+  ctx.lineTo(x - 96 * scale, by + 26 * scale);
+  ctx.stroke();
+  ctx.fillStyle = '#17506E';
   ctx.beginPath();
-  ctx.moveTo(x - 64 * scale, by);
-  ctx.lineTo(x - 58 * scale, by - 44 * scale);
-  ctx.lineTo(x - 44 * scale, by - 44 * scale);
-  ctx.lineTo(x - 40 * scale, by);
+  ctx.moveTo(x - 70 * scale, by + 2 * scale);
+  ctx.lineTo(x - 64 * scale, by - 56 * scale);
+  ctx.lineTo(x - 38 * scale, by - 56 * scale);
+  ctx.lineTo(x - 34 * scale, by + 2 * scale);
   ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.glow;
+  ctx.lineWidth = 5 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x - 66 * scale, by - 34 * scale);
+  ctx.lineTo(x - 36 * scale, by - 22 * scale);
+  ctx.stroke();
+  ctx.strokeStyle = '#17506E';
+  ctx.lineWidth = 7 * scale;
+  ctx.beginPath();
+  ctx.moveTo(x - 56 * scale, by - 48 * scale);
+  ctx.lineTo(x - 76 * scale, by - 30 * scale);
+  ctx.stroke();
+  ctx.fillStyle = '#F2C9A0';
+  ctx.beginPath();
+  ctx.arc(x - 52 * scale, by - 68 * scale, 13 * scale, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = PALETTE.coral;
   ctx.beginPath();
-  ctx.ellipse(x - 52 * scale, by - 62 * scale, 16 * scale, 5 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 52 * scale, by - 79 * scale, 24 * scale, 6 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#0E2233';
-  ctx.lineWidth = 4 * scale;
   ctx.beginPath();
-  ctx.moveTo(x - 46 * scale, by - 40 * scale);
-  ctx.lineTo(x - 84 * scale, by + 22 * scale);
-  ctx.stroke();
+  ctx.ellipse(x - 52 * scale, by - 83 * scale, 12 * scale, 7 * scale, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  drawLantern(ctx, x + 122 * scale, by - 26 * scale, 17 * scale, t, 7);
   if (ward > 0) {
     ctx.strokeStyle = 'rgba(62,198,184,0.85)';
     ctx.lineWidth = 4;
@@ -309,41 +327,113 @@ function drawMaskSpirit(ctx, x, y, s, color) {
 }
 
 function drawSerpent(ctx, x, y, s, color) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 26 * s;
   ctx.lineCap = 'round';
+  // Second coil breaking the surface behind the neck.
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 22 * s;
   ctx.beginPath();
-  ctx.moveTo(x - 90 * s, y + 52 * s);
-  ctx.quadraticCurveTo(x - 30 * s, y + 10 * s, x - 6 * s, y - 30 * s);
-  ctx.quadraticCurveTo(x + 16 * s, y - 70 * s, x + 40 * s, y - 88 * s);
+  ctx.moveTo(x - 108 * s, y + 58 * s);
+  ctx.quadraticCurveTo(x - 84 * s, y + 22 * s, x - 52 * s, y + 44 * s);
   ctx.stroke();
-  ctx.fillStyle = color;
+  // Main neck, thick with a pale belly.
+  ctx.lineWidth = 36 * s;
   ctx.beginPath();
-  ctx.ellipse(x + 52 * s, y - 92 * s, 30 * s, 22 * s, 0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = PALETTE.gold;
+  ctx.moveTo(x - 70 * s, y + 56 * s);
+  ctx.quadraticCurveTo(x - 28 * s, y + 6 * s, x - 4 * s, y - 34 * s);
+  ctx.quadraticCurveTo(x + 18 * s, y - 74 * s, x + 44 * s, y - 94 * s);
+  ctx.stroke();
+  ctx.strokeStyle = '#CDE8D8';
+  ctx.lineWidth = 15 * s;
   ctx.beginPath();
-  ctx.arc(x + 62 * s, y - 98 * s, 5 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.coral;
+  ctx.moveTo(x - 56 * s, y + 50 * s);
+  ctx.quadraticCurveTo(x - 18 * s, y + 4 * s, x + 4 * s, y - 32 * s);
+  ctx.quadraticCurveTo(x + 22 * s, y - 64 * s, x + 42 * s, y - 84 * s);
+  ctx.stroke();
+  // Belly bands and back scales.
+  ctx.strokeStyle = 'rgba(11,42,60,0.35)';
   ctx.lineWidth = 3 * s;
-  ctx.beginPath();
-  ctx.moveTo(x + 80 * s, y - 88 * s);
-  ctx.lineTo(x + 98 * s, y - 84 * s);
-  ctx.stroke();
-  ctx.fillStyle = PALETTE.cream;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
+    const bx = x + (-38 + i * 16) * s;
+    const by = y + (30 - i * 24) * s;
     ctx.beginPath();
-    ctx.moveTo(x + (58 + i * 10) * s, y - 78 * s);
-    ctx.lineTo(x + (62 + i * 10) * s, y - 66 * s);
-    ctx.lineTo(x + (66 + i * 10) * s, y - 78 * s);
+    ctx.arc(bx, by, 13 * s, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#F2C14E';
+  for (let i = 0; i < 5; i++) {
+    const fx = x + (-34 + i * 17) * s;
+    const fy = y + (6 - i * 22) * s;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx - 13 * s, fy - 16 * s);
+    ctx.lineTo(fx + 9 * s, fy - 8 * s);
     ctx.closePath();
     ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(255,246,229,0.22)';
+  // Head with jaw, fangs, whiskers and a glowing eye.
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x + 58 * s, y - 98 * s, 36 * s, 25 * s, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + 74 * s, y - 82 * s, 24 * s, 11 * s, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.cream;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + (66 + i * 9) * s, y - 84 * s);
+    ctx.lineTo(x + (70 + i * 9) * s, y - 70 * s);
+    ctx.lineTo(x + (74 + i * 9) * s, y - 84 * s);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = PALETTE.coral;
+  ctx.lineWidth = 3.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(x + 92 * s, y - 86 * s);
+  ctx.lineTo(x + 110 * s, y - 82 * s);
+  ctx.moveTo(x + 110 * s, y - 82 * s);
+  ctx.lineTo(x + 118 * s, y - 88 * s);
+  ctx.moveTo(x + 110 * s, y - 82 * s);
+  ctx.lineTo(x + 118 * s, y - 76 * s);
+  ctx.stroke();
+  ctx.strokeStyle = PALETTE.glow;
   ctx.lineWidth = 3 * s;
   ctx.beginPath();
-  ctx.ellipse(x - 50 * s, y + 56 * s, 46 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.moveTo(x + 84 * s, y - 96 * s);
+  ctx.quadraticCurveTo(x + 106 * s, y - 104 * s, x + 112 * s, y - 92 * s);
+  ctx.moveTo(x + 80 * s, y - 90 * s);
+  ctx.quadraticCurveTo(x + 100 * s, y - 86 * s, x + 108 * s, y - 78 * s);
+  ctx.stroke();
+  const eyeGlow = ctx.createRadialGradient(x + 68 * s, y - 104 * s, 0, x + 68 * s, y - 104 * s, 16 * s);
+  eyeGlow.addColorStop(0, 'rgba(255,217,138,0.85)');
+  eyeGlow.addColorStop(1, 'rgba(255,217,138,0)');
+  ctx.fillStyle = eyeGlow;
+  ctx.beginPath();
+  ctx.arc(x + 68 * s, y - 104 * s, 16 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.gold;
+  ctx.beginPath();
+  ctx.arc(x + 68 * s, y - 104 * s, 6 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.arc(x + 70 * s, y - 104 * s, 2.6 * s, 0, Math.PI * 2);
+  ctx.fill();
+  // Nostril spray and splash rings.
+  ctx.fillStyle = 'rgba(191,232,248,0.9)';
+  [[98, -102], [106, -108], [102, -96], [112, -100]].forEach(([dx, dy]) => {
+    ctx.beginPath();
+    ctx.arc(x + dx * s, y + dy * s, 3.4 * s, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.strokeStyle = 'rgba(255,246,229,0.35)';
+  ctx.lineWidth = 3 * s;
+  ctx.beginPath();
+  ctx.ellipse(x - 44 * s, y + 60 * s, 58 * s, 11 * s, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x - 44 * s, y + 60 * s, 84 * s, 15 * s, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
 

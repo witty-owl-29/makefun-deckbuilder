@@ -1,6 +1,4 @@
-// data-elixirs.js — 14 elixirs carried in the ferryman's belt (3 slots).
-// Effects reuse the combat effect vocabulary plus a few belt-only kinds:
-//   heal, oil, ward, draw, damageAll, burnAll, strength, reviveLight.
+// data-elixirs.js — 20 elixirs for the ferryman's 3-slot belt.
 
 function makeElixir(row, index) {
   const [name, icon, kind, value, price, text] = row;
@@ -22,6 +20,12 @@ const ELIXIR_ROWS = [
   ['Serpent Venom', 'spark', 'damageAll', 14, 80, 'Deal 14 damage to ALL spirits.'],
   ['Dawn Draught', 'lantern', 'reviveLight', 30, 100, 'Restore 30 Light.'],
   ['Festival Feast Jar', 'charm', 'healWard', 10, 70, 'Restore 10 Light and gain 10 Ward.'],
+  ['Jade Mist', 'wave', 'ward', 16, 55, 'Gain 16 Ward.'],
+  ['Ember Feast', 'ember', 'healWard', 14, 80, 'Restore 14 Light and gain 14 Ward.'],
+  ['Koi Current', 'koi', 'draw', 4, 60, 'Draw 4 cards.'],
+  ['Moonlit Oil', 'moon', 'oilDraw', 2, 75, 'Gain 2 Oil and draw 2 cards.'],
+  ['Jade Tonic', 'pearl', 'heal', 16, 65, 'Restore 16 Light.'],
+  ['Ember Surge', 'ember', 'strength', 3, 75, 'Gain 3 Strength.'],
 ];
 
 export const ELIXIRS = ELIXIR_ROWS.map((row, i) => makeElixir(row, i));

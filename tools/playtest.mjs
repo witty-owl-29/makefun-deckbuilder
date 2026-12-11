@@ -9,12 +9,12 @@ import { KEEPSAKES, keepsakeByName } from '../game/src/data-keepsakes.js';
 import { ENEMIES, enemyByName, bossForAct } from '../game/src/data-enemies.js';
 import { EVENTS } from '../game/src/data-events.js';
 import { ELIXIRS } from '../game/src/data-elixirs.js';
-import { createCombat, playCard, endPlayerTurn, canPlayCard, totalCardsInCombat, dealDamageToEnemy, damagePlayer, healPlayer } from '../game/src/engine-combat.js';
+import { createCombat, playCard, endPlayerTurn, canPlayCard, totalCardsInCombat, dealDamageToEnemy, damagePlayer, healPlayer, useElixir } from '../game/src/engine-combat.js';
 import { generateActMap, bossReachable, hasDeadEnd, countPathsToBoss, countNodeTypes, mapSignature } from '../game/src/engine-map.js';
 import {
   createRun, createMeta, applyMetaUnlocks, pressureModifiers, moveToNode, reachableNodeIds,
   startNodeCombat, finishCombat, rollCardReward, rollKeepsakeReward, gainCard, gainKeepsake,
-  generateShop, buyShopCard, buyCardRemoval, discountedPrice, shrineHeal, shrineUpgrade,
+  generateShop, buyShopCard, buyShopElixir, buyCardRemoval, discountedPrice, shrineHeal, shrineUpgrade,
   applyEventChoice, advanceAct, runSummary,
 } from '../game/src/engine-run.js';
 
@@ -48,18 +48,21 @@ function handIndexOf(combat, name) {
 }
 
 // --- Counted content -------------------------------------------------------
-eq(CARD_POOL.length, 84, 'card pool is 84');
+eq(CARD_POOL.length, 124, 'card pool is 124');
 eq(STATUS_CARDS.length, 6, 'status/curse cards are 6');
-eq(KEEPSAKES.length, 36, 'keepsakes are 36');
-eq(ENEMIES.length, 27, 'spirits are 27');
-eq(ENEMIES.filter((e) => e.tier === 'normal').length, 18, 'normal spirits 18');
-eq(ENEMIES.filter((e) => e.tier === 'elite').length, 6, 'elite spirits 6');
+eq(KEEPSAKES.length, 50, 'keepsakes are 50');
+eq(ENEMIES.length, 36, 'spirits are 36');
+eq(ENEMIES.filter((e) => e.tier === 'normal').length, 25, 'normal spirits 25');
+eq(ENEMIES.filter((e) => e.tier === 'elite').length, 8, 'elite spirits 8');
 eq(ENEMIES.filter((e) => e.tier === 'boss').length, 3, 'bosses 3');
-eq(EVENTS.length, 12, 'events are 12');
-eq(ELIXIRS.length, 14, 'elixirs are 14');
-eq(countCardsBy('type', 'Attack'), 34, 'attacks 34');
-eq(countCardsBy('type', 'Skill'), 33, 'skills 33');
-eq(countCardsBy('type', 'Power'), 17, 'powers 17');
+eq(EVENTS.length, 18, 'events are 18');
+eq(ELIXIRS.length, 20, 'elixirs are 20');
+eq(countCardsBy('type', 'Attack'), 49, 'attacks 49');
+eq(countCardsBy('type', 'Skill'), 47, 'skills 47');
+eq(countCardsBy('type', 'Power'), 28, 'powers 28');
+eq(countCardsBy('rarity', 'common'), 47, 'common cards 47');
+eq(countCardsBy('rarity', 'uncommon'), 43, 'uncommon cards 43');
+eq(countCardsBy('rarity', 'rare'), 24, 'rare cards 24');
 assert(CARD_POOL.every((c) => c.upEffects.length > 0 && c.upText !== c.text || c.upEffects.length > 0), 'every card has an upgrade form');
 
 // --- 1. Oil -----------------------------------------------------------------
@@ -246,7 +249,7 @@ assert(CARD_POOL.every((c) => c.upEffects.length > 0 && c.upText !== c.text || c
   eq(shrineHeal(run2), false, 'no heal after upgrading');
 }
 
-// --- 10. Events: all 12, both branches deterministic -----------------------------------
+// --- 10. Events: all 18, both branches deterministic -----------------------------------
 {
   for (const event of EVENTS) {
     assert(event.choices.length >= 2, `event "${event.title}" has 2+ choices`);
@@ -364,29 +367,58 @@ function autoPlayRun(seed) {
   while (!run.over && steps++ < 300) {
     const reachable = reachableNodeIds(run);
     if (reachable.length === 0) break;
-    // Prefer shrines when hurt, shops when rich, else first reachable.
-    let nodeId = reachable[0];
+    // Path choice: heal when hurt, shop when rich, dodge elites while weak.
     const byId = (id) => run.map.nodes.find((n) => n.id === id);
-    const shrine = reachable.find((id) => byId(id).type === 'shrine');
-    const shopNode = reachable.find((id) => byId(id).type === 'shop');
-    if (run.light < run.maxLight * 0.45 && shrine) nodeId = shrine;
-    else if (run.coins > 120 && shopNode) nodeId = shopNode;
+    const hurt = run.light < run.maxLight * 0.65;
+    const nodeScore = (id) => {
+      const type = byId(id).type;
+      if (type === 'shrine') return hurt ? 5 : 1;
+      if (type === 'shop') return run.coins > 100 ? 3 : 0;
+      if (type === 'event') return 2;
+      if (type === 'treasure') return 3;
+      if (type === 'elite') return hurt ? -3 : 1;
+      return 0;
+    };
+    const nodeId = [...reachable].sort((a, b) => nodeScore(b) - nodeScore(a))[0];
     const node = moveToNode(run, nodeId);
     if (node.type === 'boss' && run.act === 3) reachedAct3Boss = true;
     if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
       const combat = startNodeCombat(run, node);
       let guard = 0;
       while (!combat.over && guard++ < 200) {
-        // Greedy: strongest playable attack on the weakest spirit, else ward, else any.
+        // Drink a healing elixir when badly hurt.
+        const healIdx = run.elixirs.findIndex((e) => ['heal', 'healWard', 'reviveLight'].includes(e.kind));
+        if (healIdx >= 0 && combat.player.light < combat.player.maxLight * 0.35) {
+          useElixir(combat, run.elixirs[healIdx]);
+          run.elixirs.splice(healIdx, 1);
+        }
+        const dmgIdx = run.elixirs.findIndex((e) => e.kind === 'damageAll');
+        const weakest = combat.enemies.filter((e) => e.alive).sort((a, b) => a.hp - b.hp)[0];
+        if (dmgIdx >= 0 && weakest && weakest.hp <= run.elixirs[dmgIdx].value) {
+          useElixir(combat, run.elixirs[dmgIdx]);
+          run.elixirs.splice(dmgIdx, 1);
+        }
+        // Greedy: Powers first (persistent value), then the strongest
+        // playable attack on the weakest spirit, else ward, else any.
         let played = true;
         while (played && !combat.over) {
           played = false;
           const options = combat.hand.map((c, i) => ({ c, i })).filter(({ i }) => canPlayCard(combat, i));
           if (options.length === 0) break;
+          const powers = options.filter(({ c }) => c.type === 'Power');
           const attacks = options.filter(({ c }) => c.effects.some((e) => e.kind === 'damage' || e.kind === 'damageAll'));
-          const pick = attacks.length
-            ? attacks.sort((a, b) => (b.c.effects.find((e) => e.kind.startsWith('damage'))?.value || 0) - (a.c.effects.find((e) => e.kind.startsWith('damage'))?.value || 0))[0]
-            : options[0];
+          const wards = options.filter(({ c }) => c.effects.some((e) => e.kind === 'ward'));
+          const incoming = combat.enemies.filter((e) => e.alive && e.intent.kind === 'attack').reduce((sum, e) => sum + e.intent.value, 0);
+          const free = options.filter(({ c }) => c.cost === 0);
+          const pick = powers.length
+            ? powers[0]
+            : free.length
+              ? free[0]
+              : incoming - combat.player.ward > 8 && wards.length
+              ? wards.sort((a, b) => (b.c.effects.find((e) => e.kind === 'ward')?.value || 0) - (a.c.effects.find((e) => e.kind === 'ward')?.value || 0))[0]
+              : attacks.length
+                ? attacks.sort((a, b) => (b.c.effects.find((e) => e.kind.startsWith('damage'))?.value || 0) - (a.c.effects.find((e) => e.kind.startsWith('damage'))?.value || 0))[0]
+                : options[0];
           const targetIndex = combat.enemies.reduce((best, e, i) => (e.alive && (best < 0 || e.hp < combat.enemies[best].hp) ? i : best), -1);
           played = playCard(combat, pick.i, targetIndex >= 0 ? targetIndex : null);
         }
@@ -399,23 +431,42 @@ function autoPlayRun(seed) {
       if (!combat.victory) break;
       const reward = rollCardReward(run, node.type);
       run.coins += reward.coins;
-      gainCard(run, reward.cards[0]);
+      // Take the strongest reward: total damage plus Ward value.
+      const cardValue = (c) => c.effects.reduce((sum, e) => sum + (e.kind.startsWith('damage') ? e.value * (e.hits || 1) : e.kind === 'ward' ? e.value * 0.7 : e.kind === 'power' ? 6 : 0), 0);
+      gainCard(run, [...reward.cards].sort((a, b) => cardValue(b) - cardValue(a))[0]);
       if (node.type === 'elite' || node.type === 'boss') {
         const offers = rollKeepsakeReward(run, node.type === 'boss' ? 'boss' : 'uncommon');
-        if (offers[0]) gainKeepsake(run, offers[0]);
+        const keepScore = (k) => ({ maxOil: 30, maxOilDraw: 32, turnDraw: 24, startDraw: 14, startWard: 12, turnWard: 12, strength: 12, startStrength: 12, turnStrength: 16, revive: 20, maxLight: 14 }[k.effectKey] || 8);
+        if (offers[0]) gainKeepsake(run, [...offers].sort((a, b) => keepScore(b) - keepScore(a))[0]);
       }
       if (node.type === 'boss') {
         if (advanceAct(run) === 'victory') break;
       }
     } else if (node.type === 'shop') {
       const shop = generateShop(run);
-      buyShopCard(run, shop, 0);
+      const cardValue = (c) => c.effects.reduce((sum, e) => sum + (e.kind.startsWith('damage') ? e.value * (e.hits || 1) : e.kind === 'ward' ? e.value * 0.7 : e.kind === 'power' ? 6 : 0), 0);
+      const bestIdx = shop.cards.map((o, i) => ({ o, i })).filter(({ o }) => !o.sold).sort((a, b) => cardValue(b.o.card) - cardValue(a.o.card))[0]?.i;
+      if (bestIdx != null) buyShopCard(run, shop, bestIdx);
+      if (run.light < run.maxLight * 0.5) {
+        const eIdx = shop.elixirs.findIndex((o) => !o.sold && ['heal', 'healWard', 'reviveLight'].includes(o.elixir.kind));
+        if (eIdx >= 0) buyShopElixir(run, shop, eIdx);
+      }
+      if (run.coins > 160) {
+        const jabIdx = run.deck.findIndex((c) => c.name === 'Pole Jab');
+        if (jabIdx >= 0) buyCardRemoval(run, shop, jabIdx);
+      }
     } else if (node.type === 'shrine') {
-      if (run.light < run.maxLight * 0.6) shrineHeal(run);
+      if (run.light < run.maxLight * 0.72) shrineHeal(run);
       else shrineUpgrade(run, run.deck.findIndex((c) => !c.upgraded && !c.unplayable));
     } else if (node.type === 'event') {
       const event = EVENTS[steps % EVENTS.length];
-      applyEventChoice(run, event, 0);
+      const choiceScore = (choice) => {
+        const o = choice.outcome || {};
+        if (o.coins && run.coins + o.coins < 0) return -100;
+        return (o.light || 0) * 3 + (o.coins || 0) * 0.2 + (o.keepsake ? 18 : 0) + (o.card || o.cardName || o.cardRarity ? 10 : 0) + (o.upgrade ? 10 : 0) + (o.remove ? 8 : 0) + (o.elixir ? 8 : 0) - (o.curse ? 12 : 0);
+      };
+      const bestChoice = event.choices.map((c, i) => ({ c, i })).sort((a, b) => choiceScore(b.c) - choiceScore(a.c))[0].i;
+      applyEventChoice(run, event, bestChoice);
     } else if (node.type === 'treasure') {
       const offers = rollKeepsakeReward(run, 'uncommon');
       if (offers[0]) gainKeepsake(run, offers[0]);

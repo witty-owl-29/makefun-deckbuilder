@@ -1,8 +1,5 @@
-// data-events.js — 12 branching river events. Each choice carries a plain
-// outcome object the run engine applies deterministically:
-//   coins, light (heal + / harm -), card (gain a named card), curse (add a
-//   status card), keepsake (gain a random keepsake), upgrade (upgrade a card),
-//   remove (remove a card), elixir (gain an elixir).
+// data-events.js — 18 branching river events with deterministic outcomes:
+// coins, light, card, curse, keepsake, upgrade, remove, elixir.
 
 function makeEvent(row, index) {
   const [title, text, choices] = row;
@@ -63,6 +60,34 @@ const EVENT_ROWS = [
     { label: 'Ring for dawn (heal 16 Light)', outcome: { light: 16 } },
     { label: 'Climb for the view (gain a keepsake, lose 7 Light)', outcome: { keepsake: 1, light: -7 } },
     { label: 'Leave an offering (pay 25 coins, upgrade a card)', outcome: { coins: -25, upgrade: 1 } },
+  ]],
+  ['Moonlit Ferry', 'An empty ferry drifts beside yours, its lantern still lit.', [
+    { label: 'Take its lantern (gain an elixir, heal 6)', outcome: { elixir: 1, light: 6 } },
+    { label: 'Search the benches (gain 40 coins)', outcome: { coins: 40 } },
+    { label: 'Let it drift on (nothing happens)', outcome: {} },
+  ]],
+  ['Serpent Scales', 'Bright scales gleam on a half-sunk rock, humming faintly.', [
+    { label: 'Gather scales (gain a keepsake, lose 5 Light)', outcome: { keepsake: 1, light: -5 } },
+    { label: 'Trade scales at dawn (gain 55 coins)', outcome: { coins: 55 } },
+  ]],
+  ['Kite Festival', 'Paper kites dive and climb above a bend in the river.', [
+    { label: 'Catch a kite (gain a card, heal 4)', outcome: { card: 1, light: 4 } },
+    { label: 'Sell ribbons (gain 35 coins)', outcome: { coins: 35 } },
+  ]],
+  ['Sunken Gong', 'A great gong rests in the shallows, green with river moss.', [
+    { label: 'Strike it (upgrade a card, lose 4 Light)', outcome: { upgrade: 1, light: -4 } },
+    { label: 'Polish it (gain an elixir)', outcome: { elixir: 1 } },
+    { label: 'Leave it silent (nothing happens)', outcome: {} },
+  ]],
+  ['Lantern Market', 'A floating market of lanterns blocks the channel.', [
+    { label: 'Buy a lantern (pay 45 coins, gain a keepsake)', outcome: { coins: -45, keepsake: 1 } },
+    { label: 'Sell stories (gain 30 coins)', outcome: { coins: 30 } },
+    { label: 'Trade a card away (remove a card)', outcome: { remove: 1 } },
+  ]],
+  ['Serpent Shrine', 'A shrine shaped like a coiled serpent glows ahead.', [
+    { label: 'Offer 30 coins (upgrade a card)', outcome: { coins: -30, upgrade: 1 } },
+    { label: 'Pray (heal 12 Light)', outcome: { light: 12 } },
+    { label: 'Take its oil (gain an elixir, lose 5 Light)', outcome: { elixir: 1, light: -5 } },
   ]],
 ];
 

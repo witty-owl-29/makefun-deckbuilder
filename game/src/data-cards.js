@@ -1,9 +1,7 @@
-// data-cards.js — the full Lantern River card pool: 84 playable cards, each
-// with an upgraded "+" form, plus 6 status/curse cards enemies can add.
-// Effects use a compact code the combat engine parses:
-//   d6 damage  da4 damage-all  w6 Ward  dr1 draw  o1 Oil  h4 heal
-//   b3 Burn  sk2 Soaked  wk2 Weak  vu2 Vulnerable  st2 Strength  gl3 Glow
-//   pw:key:value a Power  x Exhaust  koi koi-tagged damage  c5 Paper Coins
+// data-cards.js — 124 playable cards, each with a "+" upgrade, plus 6
+// status/curse cards. Effect codes: d damage, da all, w Ward, dr draw,
+// o Oil, h heal, b Burn, sk Soaked, wk Weak, vu Vulnerable, st Strength,
+// gl Glow, pw:key:value Power, x Exhaust, koi koi-tagged, c coins.
 
 function parseEffectCode(code) {
   return code.trim().split(/\s+/).filter(Boolean).map((token) => {
@@ -98,7 +96,7 @@ const CARD_ROWS = [
   ['Ember Flick', 1, 'Power', 'starter', 'ember', 'pw:burnPower:1', 'pw:burnPower:2'],
   ['Calm Current', 1, 'Skill', 'starter', 'wave', 'w3 h3', 'w5 h5'],
   ['Moonlit Push', 2, 'Attack', 'starter', 'moon', 'd11', 'd15'],
-  // Common (32): 14 Attack, 13 Skill, 5 Power.
+  // Common (47): 20 Attack, 18 Skill, 9 Power.
   ['Lantern Swing', 1, 'Attack', 'common', 'lantern', 'd7', 'd10'],
   ['Double Paddle', 1, 'Attack', 'common', 'pole', 'd4*2', 'd5*2'],
   ['Koi Nip', 0, 'Attack', 'common', 'koi', 'd3 koi', 'd5 koi'],
@@ -131,7 +129,22 @@ const CARD_ROWS = [
   ['Koi School', 2, 'Power', 'common', 'koi', 'pw:koiHelper:3', 'pw:koiHelper:5'],
   ['Bell Toll', 1, 'Attack', 'common', 'bell', 'd6 wk1', 'd8 wk2'],
   ['Guarded Crossing', 2, 'Skill', 'common', 'sail', 'w11', 'w15'],
-  // Uncommon (28): 11 Attack, 11 Skill, 6 Power.
+  ['Koi Dart', 1, 'Attack', 'common', 'koi', 'd5 sk2 koi', 'd7 sk3 koi'],
+  ['Lantern Guard', 1, 'Skill', 'common', 'lantern', 'w6 gl1', 'w8 gl2'],
+  ['Ember Dart', 0, 'Attack', 'common', 'ember', 'd4 b1 x', 'd6 b2 x'],
+  ['Reed Charm', 1, 'Power', 'common', 'reed', 'pw:thornsPower:1 w3', 'pw:thornsPower:2 w4'],
+  ['Koi Flicker', 1, 'Attack', 'common', 'koi', 'd6 koi', 'd8 koi'],
+  ['Lantern Mend', 1, 'Skill', 'common', 'lantern', 'h4 w3', 'h6 w4'],
+  ['Fan Sweep', 1, 'Attack', 'common', 'fan', 'da3 wk1', 'da5 wk1'],
+  ['Tide Charm', 0, 'Skill', 'common', 'tide', 'w2 dr1 x', 'w3 dr1 x'],
+  ['Ember Glow', 1, 'Power', 'common', 'ember', 'pw:healPower:1 gl1', 'pw:healPower:1 gl2'],
+  ['Koi Zip', 0, 'Attack', 'common', 'koi', 'd3 koi dr1', 'd4 koi dr1'],
+  ['Ward Bell', 1, 'Skill', 'common', 'bell', 'w5 dr1', 'w7 dr1'],
+  ['Ember Poke', 1, 'Attack', 'common', 'ember', 'd5 b1', 'd7 b1'],
+  ['Reed Mend', 1, 'Skill', 'common', 'reed', 'h5 w2', 'h7 w3'],
+  ['Glow Charm', 1, 'Power', 'common', 'charm', 'pw:healPower:1', 'pw:healPower:2'],
+  ['Tide Guard', 1, 'Power', 'common', 'tide', 'pw:thornsPower:1 w2', 'pw:thornsPower:2 w3'],
+  // Uncommon (43): 17 Attack, 16 Skill, 10 Power.
   ['Serpent Coil', 2, 'Attack', 'uncommon', 'wave', 'd8 vu2', 'd11 vu3'],
   ['Blazing Lantern', 2, 'Attack', 'uncommon', 'lantern', 'd10 b3', 'd13 b4'],
   ['Koi Torpedo', 2, 'Attack', 'uncommon', 'koi', 'd13 koi', 'd17 koi'],
@@ -160,7 +173,22 @@ const CARD_ROWS = [
   ['Wave Dancer', 1, 'Power', 'uncommon', 'wave', 'pw:koiHelper:3', 'pw:koiHelper:4 w4'],
   ['Moonlit Ambush', 0, 'Attack', 'uncommon', 'moon', 'd8 x', 'd11 x'],
   ['Bell of Tides', 2, 'Power', 'uncommon', 'bell', 'pw:drawPower:1 pw:healPower:1', 'pw:drawPower:1 pw:healPower:2'],
-  // Rare (14): 5 Attack, 5 Skill, 4 Power.
+  ['Serpent Fang', 2, 'Attack', 'uncommon', 'wave', 'd9 b2 vu1', 'd12 b3 vu2'],
+  ['Moonlit Ward', 1, 'Skill', 'uncommon', 'moon', 'w9 dr1', 'w12 dr1'],
+  ['Koi Tempest', 2, 'Attack', 'uncommon', 'koi', 'da5 sk2 koi', 'da7 sk3 koi'],
+  ['Bell Resonance', 1, 'Skill', 'uncommon', 'bell', 'st1 w5', 'st2 w7'],
+  ['Lantern Choir', 2, 'Power', 'uncommon', 'lantern', 'pw:healPower:1 pw:burnPower:1', 'pw:healPower:2 pw:burnPower:1'],
+  ['Serpent Coilback', 2, 'Attack', 'uncommon', 'wave', 'd8 w6', 'd11 w8'],
+  ['Koi Mirage', 1, 'Attack', 'uncommon', 'koi', 'd7 koi w3', 'd9 koi w4'],
+  ['Moonlit Mend', 1, 'Skill', 'uncommon', 'moon', 'h7 dr1', 'h10 dr1'],
+  ['Drum of Tides', 2, 'Power', 'uncommon', 'drum', 'pw:strengthPower:1 pw:thornsPower:1', 'pw:strengthPower:1 pw:thornsPower:2'],
+  ['Serpent Snap', 2, 'Attack', 'uncommon', 'wave', 'd11 sk2', 'd14 sk3'],
+  ['Koi Rush', 1, 'Attack', 'uncommon', 'koi', 'd8 koi x', 'd11 koi x'],
+  ['Moon Mend', 1, 'Skill', 'uncommon', 'moon', 'h8 w3', 'h11 w4'],
+  ['Bell Guard', 2, 'Skill', 'uncommon', 'bell', 'w13 gl1', 'w16 gl2'],
+  ['Ember Choir', 2, 'Power', 'uncommon', 'ember', 'pw:burnPower:1 pw:healPower:1', 'pw:burnPower:2 pw:healPower:1'],
+  ['Tide Power', 2, 'Power', 'uncommon', 'tide', 'pw:koiHelper:3 w4', 'pw:koiHelper:5 w5'],
+  // Rare (24): 8 Attack, 9 Skill, 7 Power.
   ['Dawn Gate Slam', 3, 'Attack', 'rare', 'gong', 'd24', 'd32'],
   ['Thousand Lanterns', 3, 'Attack', 'rare', 'lantern', 'da12 b3', 'da16 b4'],
   ['River Serpent Strike', 2, 'Attack', 'rare', 'wave', 'd10*2 vu2', 'd13*2 vu2'],
@@ -175,6 +203,16 @@ const CARD_ROWS = [
   ['Mirror of Still Water', 2, 'Skill', 'rare', 'mirror', 'dw0 w10 gl2', 'dw0 w14 gl3'],
   ['Festival of Embers', 2, 'Skill', 'rare', 'ember', 'b4 sk2 vu2', 'b5 sk3 vu3'],
   ['The Last Lantern', 3, 'Power', 'rare', 'lantern', 'pw:wardCarry:1 pw:healPower:2 pw:thornsPower:2', 'pw:wardCarry:1 pw:healPower:3 pw:thornsPower:3'],
+  ['Dawn Serpent', 3, 'Attack', 'rare', 'wave', 'd16 vu2 b2', 'd21 vu3 b3'],
+  ['Moonlit Tide', 2, 'Skill', 'rare', 'tide', 'o1 dr2 w6', 'o2 dr2 w8'],
+  ['Eternal Koi', 3, 'Power', 'rare', 'koi', 'pw:koiHelper:4 pw:oilPower:1', 'pw:koiHelper:6 pw:oilPower:1'],
+  ['Dawn Dragon Wake', 3, 'Attack', 'rare', 'kite', 'da10 vu2', 'da14 vu3'],
+  ['Ferryman Mercy', 2, 'Skill', 'rare', 'pole', 'h14 w8 x', 'h18 w11 x'],
+  ['Lantern Sovereign', 3, 'Power', 'rare', 'lantern', 'pw:drawPower:1 pw:wardCarry:1', 'pw:drawPower:1 pw:wardCarry:1 w8'],
+  ['Dawn Koi King', 3, 'Attack', 'rare', 'koi', 'd22 koi vu1', 'd28 koi vu2'],
+  ['Moonlit Mercy', 2, 'Skill', 'rare', 'moon', 'h12 dr2 x', 'h16 dr2 x'],
+  ['Serpent Ward', 3, 'Skill', 'rare', 'wave', 'w20 st1', 'w26 st2'],
+  ['Eternal Bell', 3, 'Power', 'rare', 'bell', 'pw:drawPower:1 pw:oilPower:1', 'pw:drawPower:1 pw:oilPower:1 w6'],
 ];
 
 export const CARD_POOL = CARD_ROWS.map((row, i) => makeCard(row, i));

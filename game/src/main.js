@@ -197,17 +197,19 @@ function continueAfterNode() {
 // --- Input ----------------------------------------------------------------
 
 function enemyPosition(index, total) {
-  const baseX = total === 1 ? 900 : 800 + index * 230;
-  return { x: baseX, y: 398 };
+  const baseX = total === 1 ? 900 : total === 2 ? 800 + index * 230 : 680 + index * 215;
+  return { x: baseX, y: total === 3 ? 378 : 398 };
 }
 
 function handLayout(count) {
-  const cardW = 150;
-  const cardH = 205;
+  const cardW = 146;
+  const cardH = 200;
   const centerX = W / 2;
-  const spread = Math.min(134, 620 / Math.max(1, count));
+  // Spread never overlaps a neighbour: full names and rules text stay
+  // visible, and the whole card sits inside the frame with margin.
+  const spread = Math.min(cardW + 10, 880 / Math.max(1, count));
   const startX = centerX - ((count - 1) * spread) / 2 - cardW / 2;
-  return { cardW, cardH, startX, spread, baseY: 588 };
+  return { cardW, cardH, startX, spread, baseY: H - cardH - 30 };
 }
 
 canvas.addEventListener('mousemove', (event) => {
@@ -387,33 +389,25 @@ function drawHud(t, options) {
   x += drawChip(ctx, x, 12, 'Coins', run.coins, PALETTE.gold) + 10;
   x += drawChip(ctx, x, 12, 'Act', `${run.act} · ${run.map.name}`, PALETTE.jade) + 10;
   drawChip(ctx, x, 12, 'Deck', run.deck.length, PALETTE.cream);
-  // Keepsake row, top-right, with count badge.
+  // Keepsake row, top-right, inside its own panel so the count label can
+  // never touch a screen panel or the frame edge.
   const keeps = run.keepsakes;
-  const startX = W - 30 - keeps.length * 44;
-  keeps.forEach((k, i) => drawKeepsakeIcon(ctx, k, startX + i * 44, 32, 19, t));
-  drawText(ctx, `Keepsakes ${keeps.length}`, W - 24, 66, 16, PALETTE.glow, 'right');
-  // Elixir belt (combat screens only, so it never collides with panels).
-  if (showBelt) {
-    for (let i = 0; i < 3; i++) {
-      const ex = W - 190 + i * 56;
-      ctx.fillStyle = 'rgba(8,30,44,0.9)';
-      ctx.beginPath();
-      ctx.arc(ex, 92, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,217,138,0.6)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      if (run.elixirs[i]) drawCardIcon(ctx, run.elixirs[i].icon, ex, 92, 30, t);
-    }
-    drawText(ctx, 'Elixirs', W - 190, 126, 14, PALETTE.cream, 'left');
-  }
+  const panelW = Math.max(150, keeps.length * 44 + 24);
+  const panelX = W - 14 - panelW;
+  drawPanel(ctx, panelX, 8, panelW, 66);
+  const startX = panelX + panelW / 2 - ((keeps.length - 1) * 44) / 2;
+  keeps.forEach((k, i) => drawKeepsakeIcon(ctx, k, startX + i * 44, 30, 18, t));
+  drawText(ctx, `Keepsakes ${keeps.length}`, panelX + panelW / 2, 60, 15, PALETTE.glow, 'center');
+  // Elixir belt lives in the combat screen's left column (see drawCombat);
+  // the HUD itself stays clear of the moon and the keepsake panel.
+  void showBelt;
   if (app.message) {
     setFont(ctx, FONT_DISPLAY, 19);
     const w = ctx.measureText(app.message).width + 36;
     ctx.fillStyle = 'rgba(8,30,44,0.88)';
-    roundRectPath(ctx, W / 2 - w / 2, H - 44, w, 34, 17);
+    roundRectPath(ctx, W / 2 - w / 2, 86, w, 34, 17);
     ctx.fill();
-    drawText(ctx, app.message, W / 2, H - 26, 19, PALETTE.cream, 'center');
+    drawText(ctx, app.message, W / 2, 104, 19, PALETTE.cream, 'center');
   }
 }
 
@@ -425,12 +419,12 @@ function drawMenu(t) {
   drawText(ctx, 'LANTERN RIVER', W / 2, 96, 74, PALETTE.cream, 'center', FONT_DISPLAY);
   drawText(ctx, 'A Spirit Ferryman Deckbuilder', W / 2, 142, 26, PALETTE.glow, 'center', FONT_DISPLAY);
   drawText(ctx, 'Ferry lost spirits to the Dawn Gate before sunrise.', W / 2, 172, 19, PALETTE.cream, 'center');
-  let bx = 128;
-  bx += drawBadge(ctx, bx, 196, '84 CARDS') + 12;
-  bx += drawBadge(ctx, bx, 196, '36 KEEPSAKES') + 12;
-  bx += drawBadge(ctx, bx, 196, '27 SPIRITS') + 12;
-  bx += drawBadge(ctx, bx, 196, '3 ACTS') + 12;
-  drawBadge(ctx, bx, 196, '12 EVENTS · 14 ELIXIRS');
+  let bx = 150;
+  bx += drawBadge(ctx, bx, 196, '124 CARDS', PALETTE.gold, 21) + 12;
+  bx += drawBadge(ctx, bx, 196, '50 KEEPSAKES', PALETTE.gold, 21) + 12;
+  bx += drawBadge(ctx, bx, 196, '36 SPIRITS', PALETTE.gold, 21) + 12;
+  bx += drawBadge(ctx, bx, 196, '3 ACTS', PALETTE.gold, 21) + 12;
+  drawBadge(ctx, bx, 196, '18 EVENTS · 20 ELIXIRS', PALETTE.gold, 21);
   // Loadout choices.
   drawText(ctx, 'Choose your ferryman', W / 2, 286, 24, PALETTE.cream, 'center', FONT_DISPLAY);
   LOADOUTS.forEach((loadout, i) => {
@@ -536,7 +530,24 @@ function drawMap(t, staged) {
       ctx.fill();
     }
     if (isReachable) app.nodeRegions.push({ x: pos.x, y: pos.y, r: 34, node });
-    if (isCurrent) drawBoat(ctx, pos.x - 52, pos.y + 36, 0.34, t, 0);
+    if (isCurrent) {
+      // Player marker: a glowing ring on the node with the boat riding
+      // above it, big enough to spot instantly at thumbnail size.
+      const pulse = 40 + Math.sin(t * 3) * 3;
+      ctx.strokeStyle = PALETTE.amber;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,217,138,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, pulse + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      drawBoat(ctx, pos.x, pos.y - 20, 0.5, t, 0);
+      drawNodeIcon(node, pos.x, pos.y + 2, 20, false, true);
+      drawText(ctx, 'YOU', pos.x, pos.y + 52, 15, PALETTE.glow, 'center', FONT_DISPLAY);
+    }
   }
   // Legend + run summary panel.
   drawPanel(ctx, 880, 120, 370, 470);
@@ -575,30 +586,42 @@ function drawCombat(t, staged) {
     if (!enemy.alive) return;
     const scale = enemy.tier === 'boss' ? 1.45 : enemy.tier === 'elite' ? 1.2 : 1.0;
     drawSpirit(ctx, pos.x, pos.y, scale, enemy.shape, t, false);
-    drawIntentBubble(ctx, pos.x, pos.y - 150 * scale, enemy.intent);
-    drawText(ctx, enemy.name, pos.x, pos.y + 84 * scale, 20, PALETTE.cream, 'center', FONT_DISPLAY);
+    // Intent bubble anchored just above this spirit's own head, tail down.
+    const headTop = (enemy.shape === 'serpent' ? 126 : enemy.shape === 'dragon' ? 104 : enemy.shape === 'mask' ? 92 : 102) * scale;
+    drawIntentBubble(ctx, pos.x, pos.y - headTop - 62, enemy.intent);
+    drawText(ctx, enemy.phase === 2 ? `${enemy.name} · PHASE 2` : enemy.name, pos.x, pos.y + 84 * scale, 20, PALETTE.cream, 'center', FONT_DISPLAY);
     drawHpBar(ctx, pos.x - 85, pos.y + 98 * scale, 170, enemy.hp, enemy.maxHp, enemy.ward);
     drawStatusPips(ctx, pos.x - 80, pos.y + 126 * scale, enemy.statuses);
-    if (enemy.phase === 2) drawText(ctx, 'PHASE 2', pos.x, pos.y - 118 * scale, 17, PALETTE.coral, 'center', FONT_DISPLAY);
     app.enemyRegions.push({ x: pos.x - 90, y: pos.y - 110, w: 180, h: 220, index: i });
   });
-  // Player status + piles.
-  drawStatusPips(ctx, 170, 540, player.statuses);
-  drawText(ctx, `Deck ${combat.drawPile.length} · Discard ${combat.discardPile.length} · Exhaust ${combat.exhaustPile.length}`, 200, 566, 19, PALETTE.cream, 'center', FONT_DISPLAY);
-  drawText(ctx, `Turn ${combat.turn}`, 200, 514, 19, PALETTE.glow, 'center', FONT_DISPLAY);
+  // Player status + piles, kept above the hand's top edge.
+  drawText(ctx, `Turn ${combat.turn}`, 118, 486, 19, PALETTE.glow, 'center', FONT_DISPLAY);
+  drawStatusPips(ctx, 40, 506, player.statuses);
+  drawText(ctx, `Deck ${combat.drawPile.length} · Discard ${combat.discardPile.length} · Exhaust ${combat.exhaustPile.length}`, 16, 542, 18, PALETTE.cream, 'left', FONT_DISPLAY);
   drawOilOrbs(ctx, 60, 610, player.oil, player.maxOil);
-  // Elixir buttons.
-  app.run.elixirs.forEach((elixir, i) => {
-    app.buttons.push(drawButton(ctx, 1060, 150 + i * 52, 200, 44, elixir.name, { action: 'elixir', data: i, size: 15 }));
-  });
+  // Elixir belt: three labelled slots in the clear left column, under the
+  // HUD chips and clear of the boat, the moon and every intent bubble.
+  drawText(ctx, 'ELIXIRS', 118, 158, 16, PALETTE.glow, 'center', FONT_DISPLAY);
+  for (let i = 0; i < 3; i++) {
+    const ey = 172 + i * 50;
+    const elixir = app.run.elixirs[i];
+    drawPanel(ctx, 16, ey, 204, 42);
+    if (elixir) {
+      drawCardIcon(ctx, elixir.icon, 42, ey + 21, 24, t);
+      drawText(ctx, elixir.name, 62, ey + 21, 14, PALETTE.cream, 'left', FONT_DISPLAY);
+      app.buttons.push({ x: 16, y: ey, w: 204, h: 42, label: elixir.name, action: 'elixir', data: i });
+    } else {
+      drawText(ctx, 'Empty slot', 118, ey + 21, 14, '#7A8CA3', 'center');
+    }
+  }
   // Hand fan.
   const layout = handLayout(combat.hand.length);
   app.cardRegions = [];
   combat.hand.forEach((card, i) => {
     const lifted = i === app.selectedCard || i === app.hoverCard || (staged && i === 2);
-    const rotation = (i - (combat.hand.length - 1) / 2) * 0.028;
+    const rotation = (i - (combat.hand.length - 1) / 2) * 0.016;
     const x = layout.startX + i * layout.spread;
-    const y = layout.baseY - (lifted ? 34 : Math.abs(i - (combat.hand.length - 1) / 2) * 7);
+    const y = layout.baseY - (lifted ? 26 : Math.abs(i - (combat.hand.length - 1) / 2) * 5);
     const playable = canPlayCard(combat, i);
     drawCard(ctx, card, x, y, layout.cardW, layout.cardH, { rotation: lifted ? 0 : rotation, scale: lifted ? 1.08 : 1, dim: !playable, highlight: i === app.selectedCard, t });
     app.cardRegions.push({ x, y, w: layout.cardW, h: layout.cardH, index: i });
@@ -809,34 +832,34 @@ function drawDeckOverlay() {
 function drawCover(t) {
   drawSkyAndWater(ctx, W, H, t);
   const combat = app.combat;
-  drawText(ctx, 'LANTERN RIVER', 470, 84, 62, PALETTE.cream, 'center', FONT_DISPLAY);
-  drawText(ctx, 'A Spirit Ferryman Deckbuilder', 470, 122, 23, PALETTE.glow, 'center', FONT_DISPLAY);
-  let bx = 150;
-  bx += drawBadge(ctx, bx, 142, '84 CARDS') + 10;
-  bx += drawBadge(ctx, bx, 142, '36 KEEPSAKES') + 10;
-  bx += drawBadge(ctx, bx, 142, '27 SPIRITS') + 10;
-  drawBadge(ctx, bx, 142, '3 ACTS');
-  let bx2 = 150;
-  bx2 += drawBadge(ctx, bx2, 196, '12 EVENTS') + 10;
-  bx2 += drawBadge(ctx, bx2, 196, '14 ELIXIRS') + 10;
-  drawBadge(ctx, bx2, 196, '3 BOSSES');
-  drawBoat(ctx, 290, 440, 1.2, t, combat.player.ward);
-  drawKoiCompanion(ctx, 430, 510, t);
+  drawText(ctx, 'LANTERN RIVER', 420, 90, 60, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, 'A Spirit Ferryman Deckbuilder', 420, 126, 22, PALETTE.glow, 'center', FONT_DISPLAY);
+  // Two badge rows of three, ending well clear of the serpent's intent.
+  let bx = 96;
+  bx += drawBadge(ctx, bx, 144, '124 CARDS', PALETTE.gold, 22) + 10;
+  bx += drawBadge(ctx, bx, 144, '50 KEEPSAKES', PALETTE.gold, 22) + 10;
+  drawBadge(ctx, bx, 144, '36 SPIRITS', PALETTE.gold, 22);
+  let bx2 = 96;
+  bx2 += drawBadge(ctx, bx2, 194, '3 ACTS', PALETTE.gold, 22) + 10;
+  bx2 += drawBadge(ctx, bx2, 194, '18 EVENTS', PALETTE.gold, 22) + 10;
+  drawBadge(ctx, bx2, 194, '20 ELIXIRS', PALETTE.gold, 22);
+  drawBoat(ctx, 292, 448, 1.42, t, combat.player.ward);
+  drawKoiCompanion(ctx, 448, 516, t);
   const serpent = combat.enemies[0];
-  drawSpirit(ctx, 868, 378, 1.35, serpent.shape, t, false);
-  drawIntentBubble(ctx, 868, 378 - 150 * 1.35, serpent.intent);
-  drawText(ctx, serpent.name, 868, 378 + 84 * 1.35, 21, PALETTE.cream, 'center', FONT_DISPLAY);
-  drawHpBar(ctx, 783, 378 + 98 * 1.35, 170, serpent.hp, serpent.maxHp, serpent.ward);
-  drawStatusPips(ctx, 788, 378 + 126 * 1.35, serpent.statuses);
+  drawSpirit(ctx, 848, 362, 1.55, serpent.shape, t, false);
+  drawIntentBubble(ctx, 848, 362 - 126 * 1.55 - 62, serpent.intent);
+  drawText(ctx, serpent.name, 848, 362 + 118, 21, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawHpBar(ctx, 763, 362 + 132, 170, serpent.hp, serpent.maxHp, serpent.ward);
+  drawStatusPips(ctx, 768, 362 + 158, serpent.statuses);
   drawMiniMap();
-  drawStatusPips(ctx, 170, 540, combat.player.statuses);
-  drawText(ctx, `Deck ${combat.drawPile.length} · Discard ${combat.discardPile.length} · Exhaust ${combat.exhaustPile.length}`, 200, 566, 19, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawStatusPips(ctx, 40, 506, combat.player.statuses);
+  drawText(ctx, `Deck ${combat.drawPile.length} · Discard ${combat.discardPile.length} · Exhaust ${combat.exhaustPile.length}`, 16, 542, 18, PALETTE.cream, 'left', FONT_DISPLAY);
   drawOilOrbs(ctx, 60, 610, combat.player.oil, combat.player.maxOil);
   const layout = handLayout(combat.hand.length);
   combat.hand.forEach((card, i) => {
-    const rotation = (i - (combat.hand.length - 1) / 2) * 0.028;
+    const rotation = (i - (combat.hand.length - 1) / 2) * 0.016;
     const x = layout.startX + i * layout.spread;
-    const y = layout.baseY - Math.abs(i - (combat.hand.length - 1) / 2) * 7;
+    const y = layout.baseY - Math.abs(i - (combat.hand.length - 1) / 2) * 5;
     drawCard(ctx, card, x, y, layout.cardW, layout.cardH, { rotation, t });
   });
   drawForegroundReeds(ctx, W, H, t);
@@ -844,12 +867,12 @@ function drawCover(t) {
 
 function drawMiniMap() {
   const map = app.run.map;
-  drawPanel(ctx, 1006, 122, 258, 196);
-  drawText(ctx, `ACT ${app.run.act} MAP`, 1135, 146, 17, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawPanel(ctx, 1046, 82, 220, 150, 'rgba(8,30,44,0.97)');
+  drawText(ctx, `ACT ${app.run.act} MAP`, 1156, 104, 16, PALETTE.cream, 'center', FONT_DISPLAY);
   const positions = new Map();
   for (const node of map.nodes) {
-    const x = 1024 + (node.floor / (map.floors - 1)) * 222;
-    const y = 220 + (node.column - (node.columns - 1) / 2) * 44;
+    const x = 1062 + (node.floor / (map.floors - 1)) * 188;
+    const y = 160 + (node.column - (node.columns - 1) / 2) * 36;
     positions.set(node.id, { x, y });
   }
   for (const node of map.nodes) {
@@ -868,7 +891,7 @@ function drawMiniMap() {
     const pos = positions.get(node.id);
     drawNodeIcon(node, pos.x, pos.y, node.type === 'boss' ? 11 : 8, node.id === app.run.currentNodeId, node.id === app.run.currentNodeId);
   }
-  drawText(ctx, '7 node types · Boss at the Dawn Gate', 1135, 302, 13, PALETTE.glow, 'center');
+  drawText(ctx, '7 node types · Boss at the Dawn Gate', 1156, 220, 12, PALETTE.glow, 'center');
 }
 
 // --- Shot staging ---------------------------------------------------------
@@ -917,18 +940,21 @@ function stageShot(mode) {
     app.screen = 'cover';
   } else if (mode === 'combat') {
     app.run = stagedRun('lantern-combat');
-    app.combat = stagedCombat(app.run, ['Drowned Mask', 'Bell Monk Spirit'], ['Pole Jab', 'Ember Flick', 'Koi Torpedo', 'Splash Guard', 'Festival Bell'], { draw: 14, discard: 6, exhaust: 2 });
+    app.combat = stagedCombat(app.run, ['Drowned Mask', 'Bell Monk Spirit', 'Lantern Eater'], ['Pole Jab', 'Ember Flick', 'Koi Torpedo', 'Splash Guard', 'Festival Bell'], { draw: 14, discard: 6, exhaust: 2 });
     app.combat.enemies[0].hp = 14;
     app.combat.enemies[0].intent = { kind: 'attack', value: 12, label: 'Grasp' };
     app.combat.enemies[0].statuses.burn = 3;
     app.combat.enemies[0].statuses.soaked = 2;
     app.combat.enemies[1].intent = { kind: 'buff', value: 2, label: 'Chant' };
+    app.combat.enemies[2].hp = 19;
+    app.combat.enemies[2].intent = { kind: 'attack', value: 9, label: 'Gulp' };
+    app.combat.enemies[2].statuses.vulnerable = 2;
     app.floaters = [
-      { x: 892, y: 306, text: '-14', color: '#FFD166', size: 36, born: performance.now() - 200 },
+      { x: 628, y: 306, text: '-14', color: '#FFD166', size: 36, born: performance.now() - 200 },
       { x: 300, y: 320, text: '+8 Ward', color: PALETTE.jade, size: 26, born: performance.now() - 200 },
     ];
     for (let p = 0; p < 12; p++) {
-      app.particles.push({ x: 800 + (p % 4) * 14 - 20, y: 400 - Math.floor(p / 4) * 16, vx: 0, vy: 0, born: performance.now() - 100, color: p % 2 ? '#FFD98A' : '#8FD8E8' });
+      app.particles.push({ x: 680 + (p % 4) * 14 - 20, y: 386 - Math.floor(p / 4) * 16, vx: 0, vy: 0, born: performance.now() - 100, color: p % 2 ? '#FFD98A' : '#8FD8E8' });
     }
     app.screen = 'combat-staged';
   } else if (mode === 'map') {
@@ -968,27 +994,27 @@ function drawShopStaged(t) {
     drawCard(ctx, card, 60 + i * 196, 132, 178, 244, { t });
   });
   drawButton(ctx, 220, 392, 160, 38, 'Skip', { size: 16 });
-  drawPanel(ctx, 660, 60, 600, 470);
-  drawText(ctx, 'FESTIVAL STALL', 960, 92, 24, PALETTE.cream, 'center', FONT_DISPLAY);
-  drawText(ctx, `Coins ${app.run.coins}`, 960, 120, 18, PALETTE.gold, 'center');
+  drawPanel(ctx, 660, 86, 600, 444, 'rgba(8,30,44,0.97)');
+  drawText(ctx, 'FESTIVAL STALL', 960, 116, 24, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, `Coins ${app.run.coins}`, 960, 142, 18, PALETTE.gold, 'center');
   app.shop.cards.forEach((offer, i) => {
-    const x = 676 + i * 114;
-    drawCard(ctx, offer.card, x, 140, 104, 146, { t });
-    drawText(ctx, `${discountedPrice(app.run, offer.price)}c`, x + 52, 302, 17, PALETTE.gold, 'center', FONT_DISPLAY);
+    const x = 676 + i * 116;
+    drawCard(ctx, offer.card, x, 160, 108, 152, { t });
+    drawText(ctx, `${discountedPrice(app.run, offer.price)}c`, x + 54, 328, 17, PALETTE.gold, 'center', FONT_DISPLAY);
   });
   app.shop.elixirs.slice(0, 2).forEach((offer, i) => {
     const x = 700 + i * 210;
-    drawCardIcon(ctx, offer.elixir.icon, x + 24, 356, 34, t);
-    drawText(ctx, offer.elixir.name, x + 50, 348, 15, PALETTE.cream, 'left', FONT_DISPLAY);
-    drawText(ctx, `${discountedPrice(app.run, offer.price)} coins`, x + 50, 370, 15, PALETTE.gold, 'left');
+    drawCardIcon(ctx, offer.elixir.icon, x + 24, 372, 34, t);
+    drawText(ctx, offer.elixir.name, x + 50, 364, 15, PALETTE.cream, 'left', FONT_DISPLAY);
+    drawText(ctx, `${discountedPrice(app.run, offer.price)} coins`, x + 50, 386, 15, PALETTE.gold, 'left');
   });
   if (app.shop.keepsake) {
-    drawKeepsakeIcon(ctx, app.shop.keepsake.keepsake, 724, 424, 24, t);
-    drawText(ctx, app.shop.keepsake.keepsake.name, 758, 416, 16, PALETTE.cream, 'left', FONT_DISPLAY);
-    drawText(ctx, `${discountedPrice(app.run, app.shop.keepsake.price)} coins`, 758, 438, 15, PALETTE.gold, 'left');
+    drawKeepsakeIcon(ctx, app.shop.keepsake.keepsake, 724, 440, 24, t);
+    drawText(ctx, app.shop.keepsake.keepsake.name, 758, 432, 16, PALETTE.cream, 'left', FONT_DISPLAY);
+    drawText(ctx, `${discountedPrice(app.run, app.shop.keepsake.price)} coins`, 758, 454, 15, PALETTE.gold, 'left');
   }
-  drawButton(ctx, 980, 404, 250, 40, `Remove card — ${discountedPrice(app.run, app.shop.removal.price)}c`, { size: 15 });
-  drawText(ctx, 'Relic row, elixirs and card removal: build your run your way.', 640, 470, 17, PALETTE.glow, 'center');
+  drawButton(ctx, 980, 420, 250, 40, `Remove card — ${discountedPrice(app.run, app.shop.removal.price)}c`, { size: 15 });
+  drawText(ctx, 'Relic row, elixirs and card removal: build your run your way.', 960, 500, 16, PALETTE.glow, 'center');
   drawPanel(ctx, 60, 560, 1160, 120);
   drawText(ctx, 'FULL COLLECTION IN EVERY RUN', 640, 592, 20, PALETTE.cream, 'center', FONT_DISPLAY);
   const labels = [`Cards ${CARD_POOL.length}`, `Keepsakes ${KEEPSAKES.length}`, `Spirits ${ENEMIES.length}`, `Events ${EVENTS.length}`, `Elixirs ${ELIXIRS.length}`];

@@ -10,11 +10,11 @@ Built by an AI agent for make.fun's [Make the best roguelike deckbuilder game](h
 
 ## What's inside
 
-- **84 cards** (34 Attack · 33 Skill · 17 Power), every one with an upgraded "+" form, plus 6 status/curse cards
-- **36 keepsakes** across four trigger timings (combat start, turn start, on kill, passive)
-- **27 spirits**: 18 normal, 6 elite, 3 bosses with a phase change at 50% HP
+- **124 cards** (49 Attack · 47 Skill · 28 Power), every one with an upgraded "+" form, plus 6 status/curse cards
+- **50 keepsakes** across four trigger timings (combat start, turn start, on kill, passive)
+- **36 spirits**: 25 normal, 8 elite, 3 bosses with a phase change at 50% HP
 - **3 acts** of branching river maps with 7 node types (battle, elite, event, shop, shrine, treasure, boss)
-- **12 branching events** and **14 elixirs**
+- **18 branching events** and **20 elixirs**
 - Six status effects (Burn, Soaked, Weak, Vulnerable, Strength, Lantern Glow), enemy intents shown before they act, Ward blocking, Oil energy, draw/discard/exhaust piles with reshuffle
 - 3 ferryman loadouts (2 unlockable) and Dawn Pressure difficulty levels 1–5
 - Fully seeded runs: the same seed always grows the same river

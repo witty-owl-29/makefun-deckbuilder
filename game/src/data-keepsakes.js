@@ -1,6 +1,5 @@
-// data-keepsakes.js — 36 keepsakes (relics) hung on the ferryman's mast.
-// Each has one trigger timing the engines honour exactly:
-//   combatStart, turnStart, onKill, passive.
+// data-keepsakes.js — 50 keepsakes. Triggers: combatStart, turnStart,
+// onKill, passive.
 
 function makeKeepsake(row, index) {
   const [name, rarity, trigger, icon, effectKey, value, text] = row;
@@ -8,7 +7,7 @@ function makeKeepsake(row, index) {
 }
 
 const KEEPSAKE_ROWS = [
-  // Common (14)
+  // Common (21)
   ['Brass Bell', 'common', 'combatStart', 'bell', 'startWard', 6, 'Start each combat with 6 Ward.'],
   ['Paper Koi', 'common', 'combatStart', 'koi', 'startDraw', 1, 'Draw 1 extra card on turn 1.'],
   ['Warm Scarf', 'common', 'onKill', 'charm', 'killHeal', 2, 'Restore 2 Light when a spirit falls.'],
@@ -23,7 +22,14 @@ const KEEPSAKE_ROWS = [
   ['Tide Shell', 'common', 'turnStart', 'tide', 'turnWard', 2, 'Gain 2 Ward at the start of your turn.'],
   ['Spark Stone', 'common', 'onKill', 'spark', 'killOil', 1, 'Gain 1 Oil when a spirit falls.'],
   ['Sail Patch', 'common', 'passive', 'sail', 'shopDiscount', 10, 'Shop prices are 10% lower.'],
-  // Uncommon (12)
+  ['River Stone', 'common', 'combatStart', 'pearl', 'startWard', 5, 'Start each combat with 5 Ward.'],
+  ['Ember Kite', 'common', 'onKill', 'kite', 'killCoins', 4, 'Gain 4 Paper Coins when a spirit falls.'],
+  ['Jade Bead', 'common', 'passive', 'pearl', 'maxLight', 4, 'Max Light +4.'],
+  ['Bell Ribbon', 'common', 'turnStart', 'bell', 'turnHeal', 1, 'Restore 1 Light at the start of your turn.'],
+  ['Copper Bell', 'common', 'combatStart', 'bell', 'startWard', 4, 'Start each combat with 4 Ward.'],
+  ['Koi Ribbon', 'common', 'onKill', 'koi', 'killHeal', 3, 'Restore 3 Light when a spirit falls.'],
+  ['Ember Bead', 'common', 'passive', 'ember', 'burnBonus', 1, 'Burn deals 1 extra damage.'],
+  // Uncommon (16)
   ['Koi Whistle', 'uncommon', 'turnStart', 'koi', 'turnKoi', 3, 'A koi bites the first spirit for 3 each turn.'],
   ['Golden Wick', 'uncommon', 'passive', 'lantern', 'wardCarry', 1, 'Ward no longer fades between turns.'],
   ['Festival Drum', 'uncommon', 'combatStart', 'drum', 'startDraw', 2, 'Draw 2 extra cards on turn 1.'],
@@ -36,7 +42,11 @@ const KEEPSAKE_ROWS = [
   ['Shrine Token', 'uncommon', 'passive', 'charm', 'shrineBoth', 1, 'Shrines also restore 8 Light when you upgrade.'],
   ['Oil Merchant Seal', 'uncommon', 'passive', 'pearl', 'shopDiscount', 20, 'Shop prices are 20% lower.'],
   ['Wave Drum', 'uncommon', 'combatStart', 'wave', 'startSoaked', 2, 'All spirits start with 2 Soaked.'],
-  // Rare (7)
+  ['Moonlit Fan', 'uncommon', 'turnStart', 'fan', 'turnWard', 3, 'Gain 3 Ward at the start of your turn.'],
+  ['Koi Lantern', 'uncommon', 'combatStart', 'koi', 'startDraw', 1, 'Draw 1 extra card on turn 1.'],
+  ['Moon Kite', 'uncommon', 'turnStart', 'kite', 'turnDrawEvery3', 1, 'Draw 1 extra card every 3rd turn.'],
+  ['Jade Lantern', 'uncommon', 'passive', 'lantern', 'healBonus', 2, 'Healing restores 2 extra Light.'],
+  // Rare (10)
   ['Dawn Lantern', 'rare', 'passive', 'lantern', 'maxOil', 1, 'Gain 1 extra Oil every turn.'],
   ['Twin Koi', 'rare', 'passive', 'koi', 'doubleFirst', 1, 'Your first Attack each combat strikes twice.'],
   ['Phoenix Ember', 'rare', 'passive', 'ember', 'revive', 50, 'Once per run, revive at 50% Light instead of sinking.'],
@@ -44,6 +54,9 @@ const KEEPSAKE_ROWS = [
   ['Serpent Scale', 'rare', 'passive', 'wave', 'damageReduce', 1, 'Take 1 less damage from every hit.'],
   ['Golden Abacus', 'rare', 'passive', 'pearl', 'coinBonus', 20, 'Gain 20 extra Paper Coins after combat.'],
   ['Warden Mirror', 'rare', 'combatStart', 'mirror', 'startWard', 14, 'Start each combat with 14 Ward.'],
+  ['Serpent Pearl', 'rare', 'passive', 'pearl', 'coinBonus', 14, 'Gain 14 extra Paper Coins after combat.'],
+  ['Dawn Kite', 'rare', 'turnStart', 'kite', 'turnStrength', 1, 'Gain 1 Strength each turn.'],
+  ['Dawn Mirror', 'rare', 'combatStart', 'mirror', 'startWard', 12, 'Start each combat with 12 Ward.'],
   // Boss (3) — one offered after each act boss.
   ['Serpent Heart', 'boss', 'passive', 'wave', 'maxOil', 1, 'Gain 1 extra Oil every turn. Spirits hit 1 harder.'],
   ['Dragon Pearl', 'boss', 'turnStart', 'pearl', 'turnStrength', 1, 'Gain 1 Strength each turn. Spirits gain 10% Light.'],
