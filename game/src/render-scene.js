@@ -1,15 +1,15 @@
 export const PALETTE = {
-  deep: '#0B2A3C',
-  water: '#12455E',
-  waterLight: '#1B5F7E',
-  amber: '#FFB347',
-  glow: '#FFD98A',
-  coral: '#E4573D',
+  deep: '#0A2E44',
+  water: '#14506E',
+  waterLight: '#1E7196',
+  amber: '#FFB020',
+  glow: '#FFD166',
+  coral: '#F0512E',
   cream: '#FFF6E5',
-  jade: '#3EC6B8',
-  gold: '#F2C14E',
-  ink: '#1E2A33',
-  wood: '#6B4226',
+  jade: '#2AD4C4',
+  gold: '#FFC21F',
+  ink: '#16222B',
+  wood: '#7A4A24',
   woodDark: '#4A2C17',
 };
 export function drawSkyAndWater(ctx, w, h, t) {
@@ -25,17 +25,85 @@ export function drawSkyAndWater(ctx, w, h, t) {
   water.addColorStop(1, '#08222F');
   ctx.fillStyle = water;
   ctx.fillRect(0, h * 0.55, w, h * 0.45);
-  drawMoon(ctx, w * 0.8, h * 0.16, 46);
+  drawStars(ctx, w, h, t);
+  drawMoon(ctx, w * 0.375, h * 0.21, 52);
   drawTempleSilhouettes(ctx, w, h);
+  drawArchedBridge(ctx, w, h, t);
   drawDistantLanterns(ctx, w, h, t);
+  drawMistBands(ctx, w, h, t);
   drawWaterRipples(ctx, w, h, t);
-  ctx.fillStyle = 'rgba(255,246,229,0.16)';
-  for (let i = 0; i < 9; i++) {
-    const ry = h * 0.6 + i * 26;
-    const rw = 26 + i * 9 + Math.sin(t * 1.6 + i * 2.1) * 8;
+  drawLightStreaks(ctx, w, h, t);
+}
+function drawStars(ctx, w, h, t) {
+  for (let i = 0; i < 70; i++) {
+    const sx = ((i * 197) % 100) / 100 * w;
+    const sy = ((i * 89) % 100) / 100 * h * 0.42;
+    ctx.fillStyle = `rgba(255,246,229,${0.25 + 0.5 * Math.abs(Math.sin(t * 0.8 + i * 1.9))})`;
     ctx.beginPath();
-    ctx.ellipse(w * 0.8 + Math.sin(t + i * 1.7) * 6, ry, rw, 4, 0, 0, Math.PI * 2);
+    ctx.arc(sx, sy, i % 7 === 0 ? 2.2 : 1.3, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+function drawArchedBridge(ctx, w, h, t) {
+  const baseY = h * 0.565;
+  ctx.fillStyle = 'rgba(5,20,32,0.92)';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.3, baseY);
+  ctx.quadraticCurveTo(w * 0.52, baseY - 74, w * 0.74, baseY);
+  ctx.lineTo(w * 0.74, baseY + 10);
+  ctx.quadraticCurveTo(w * 0.52, baseY - 46, w * 0.3, baseY + 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(5,20,32,0.92)';
+  ctx.lineWidth = 5;
+  for (let i = 0; i <= 10; i++) {
+    const fx = w * (0.315 + i * 0.041);
+    const fy = baseY - Math.sin((i / 10) * Math.PI) * 56;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx, fy - 20);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.3, baseY - 18);
+  ctx.quadraticCurveTo(w * 0.52, baseY - 92, w * 0.74, baseY - 18);
+  ctx.stroke();
+  for (let i = 0; i < 5; i++) {
+    const lx = w * (0.36 + i * 0.08);
+    const ly = baseY - Math.sin(((i + 0.5) / 5) * Math.PI) * 58 - 26;
+    drawLantern(ctx, lx, ly, 7, t, i * 2.3);
+  }
+}
+function drawMistBands(ctx, w, h, t) {
+  for (let i = 0; i < 4; i++) {
+    const my = h * (0.44 + i * 0.09);
+    const mx = w * (0.22 + i * 0.19) + Math.sin(t * 0.25 + i * 2.2) * 26;
+    const grad = ctx.createRadialGradient(mx, my, 8, mx, my, 260);
+    grad.addColorStop(0, 'rgba(190,225,240,0.14)');
+    grad.addColorStop(1, 'rgba(190,225,240,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 270, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function drawLightStreaks(ctx, w, h, t) {
+  const streaks = [
+    [0.66, 'rgba(255,246,229,0.2)'],
+    [0.2, 'rgba(255,176,32,0.22)'],
+    [0.52, 'rgba(255,176,32,0.16)'],
+    [0.88, 'rgba(42,212,196,0.15)'],
+  ];
+  for (const [fx, color] of streaks) {
+    ctx.fillStyle = color;
+    for (let i = 0; i < 9; i++) {
+      const ry = h * 0.6 + i * 27;
+      const rw = 22 + i * 10 + Math.sin(t * 1.6 + i * 2.1 + fx * 9) * 9;
+      ctx.beginPath();
+      ctx.ellipse(w * fx + Math.sin(t + i * 1.7) * 7, ry, rw, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 function drawMoon(ctx, x, y, r) {
@@ -57,10 +125,24 @@ function drawMoon(ctx, x, y, r) {
   ctx.fill();
 }
 function drawTempleSilhouettes(ctx, w, h) {
-  ctx.fillStyle = 'rgba(6,24,36,0.9)';
+  ctx.fillStyle = 'rgba(10,38,56,0.75)';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.52);
+  ctx.lineTo(w * 0.16, h * 0.4);
+  ctx.lineTo(w * 0.34, h * 0.5);
+  ctx.lineTo(w * 0.58, h * 0.38);
+  ctx.lineTo(w * 0.8, h * 0.5);
+  ctx.lineTo(w, h * 0.42);
+  ctx.lineTo(w, h * 0.56);
+  ctx.lineTo(0, h * 0.56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(6,24,36,0.94)';
   const baseY = h * 0.56;
-  drawPagoda(ctx, w * 0.08, baseY, 90, 150);
-  drawPagoda(ctx, w * 0.9, baseY, 70, 110);
+  drawPagoda(ctx, w * 0.07, baseY, 116, 196);
+  drawPagoda(ctx, w * 0.93, baseY, 92, 148);
+  drawPagoda(ctx, w * 0.24, baseY, 58, 96);
+  ctx.fillStyle = 'rgba(6,24,36,0.94)';
   ctx.beginPath();
   ctx.moveTo(0, baseY);
   ctx.lineTo(w * 0.3, baseY - 26);
@@ -84,8 +166,16 @@ function drawPagoda(ctx, x, baseY, width, height) {
     ctx.lineTo(x + tierW / 2, tierY + 10);
     ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = 'rgba(255,190,70,0.95)';
+    const winW = Math.max(5, tierW * 0.11);
+    ctx.fillRect(x - winW / 2, tierY + height / tiers * 0.42, winW, height / tiers * 0.34);
+    ctx.fillStyle = 'rgba(6,24,36,0.94)';
   }
   ctx.fillRect(x - 2, baseY - height - 16, 4, 16);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.beginPath();
+  ctx.arc(x, baseY - height - 19, 4, 0, Math.PI * 2);
+  ctx.fill();
 }
 function drawDistantLanterns(ctx, w, h, t) {
   for (let i = 0; i < 26; i++) {
@@ -166,6 +256,10 @@ export function drawBoat(ctx, x, y, scale, t, ward) { const bob = Math.sin(t * 1
   ctx.moveTo(x - 130 * scale, by); ctx.lineTo(x + 130 * scale, by);
   ctx.lineTo(x + 96 * scale, by + 34 * scale); ctx.lineTo(x - 96 * scale, by + 34 * scale);
   ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(10,18,24,0.9)'; ctx.lineWidth = 4 * scale; ctx.stroke();
+  ctx.strokeStyle = PALETTE.gold; ctx.lineWidth = 3 * scale;
+  ctx.beginPath(); ctx.moveTo(x - 130 * scale, by + 1);
+  ctx.lineTo(x + 130 * scale, by + 1); ctx.stroke();
   ctx.fillStyle = PALETTE.wood; ctx.beginPath();
   ctx.moveTo(x - 130 * scale, by); ctx.lineTo(x + 130 * scale, by);
   ctx.lineTo(x + 118 * scale, by + 14 * scale); ctx.lineTo(x - 118 * scale, by + 14 * scale);
@@ -560,7 +654,11 @@ function drawWraithSpirit(ctx, x, y, s, color, shape) { ctx.fillStyle = color;
   }
 }
 export function drawSceneDepth(ctx, w, h, t) {
-  for (const [lx, ly, s] of [[512, 486, 1], [1018, 496, 0.85]]) {
+  drawReedCluster(ctx, 452, 512, 1.15, t);
+  drawReedCluster(ctx, 796, 522, 0.95, t + 2);
+  drawReedCluster(ctx, 1206, 516, 1.05, t + 4);
+  drawReedCluster(ctx, 120, 528, 0.85, t + 1);
+  for (const [lx, ly, s] of [[512, 486, 1], [1018, 496, 0.85], [640, 500, 0.7]]) {
     drawReflection(ctx, lx, ly + 18 * s, 30 * s, 'rgba(255,179,71,0.7)');
     ctx.fillStyle = '#1B3A4E';
     for (const [rx, ry, rw, rh] of [[-5, -34, 10, 40], [-14, -52, 28, 6], [-12, 4, 24, 6]]) ctx.fillRect(lx + rx * s, ly + ry * s, rw * s, rh * s);
@@ -571,9 +669,31 @@ export function drawSceneDepth(ctx, w, h, t) {
     ctx.beginPath(); ctx.arc(((i * 173) % w) + Math.sin(t * 0.7 + i * 1.7) * 14, 210 + ((i * 97) % 300) + Math.cos(t * 0.9 + i * 2.3) * 9, 2.6, 0, Math.PI * 2); ctx.fill();
   }
 }
+function drawReedCluster(ctx, x, baseY, s, t) {
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const rx = x + (i - 4) * 13 * s;
+    const rh = (64 + ((i * 37) % 44)) * s;
+    const sway = Math.sin(t * 1.2 + i * 1.4 + x) * 6 * s;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(24,92,74,0.95)' : 'rgba(12,58,52,0.95)';
+    ctx.lineWidth = 5 * s;
+    ctx.beginPath();
+    ctx.moveTo(rx, baseY);
+    ctx.quadraticCurveTo(rx + sway * 0.4, baseY - rh * 0.6, rx + sway, baseY - rh);
+    ctx.stroke();
+    ctx.fillStyle = '#8A5A33';
+    ctx.beginPath();
+    ctx.ellipse(rx + sway, baseY - rh - 8 * s, 5 * s, 14 * s, sway * 0.02, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(20,80,66,0.9)';
+  ctx.beginPath();
+  ctx.ellipse(x, baseY + 4, 58 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
 export function drawForegroundReeds(ctx, w, h, t) {
-  ctx.strokeStyle = 'rgba(10,40,38,0.95)';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(8,36,34,0.97)';
+  ctx.lineWidth = 6;
   ctx.lineCap = 'round';
   const reedXs = [18, 42, 66, 92, 118, w - 24, w - 52, w - 82, w - 112, w - 146, 152, w - 184];
   reedXs.forEach((x, i) => {

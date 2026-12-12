@@ -64,23 +64,63 @@ export function drawHpBar(ctx, x, y, w, hp, maxHp, ward) {
     roundRectPath(ctx, x, y, Math.max(10, w * frac), 18, 6);
     ctx.fill();
   }
-  drawText(ctx, `${hp} / ${maxHp}`, x + w / 2, y + 10, 16, PALETTE.cream, 'center');
-  if (ward > 0) drawText(ctx, `Ward ${ward}`, x + w / 2, y - 13, 16, PALETTE.jade, 'center');
+  drawText(ctx, `${hp} / ${maxHp}`, x + w / 2 + (ward > 0 ? 26 : 0), y + 10, 16, PALETTE.cream, 'center', FONT_DISPLAY);
+  if (ward > 0) {
+    ctx.fillStyle = '#0E5A6E';
+    roundRectPath(ctx, x + 3, y + 2, 56, 15, 7);
+    ctx.fill();
+    drawPlainText(ctx, `🛡 ${ward}`, x + 31, y + 10, 13, PALETTE.jade, 'center', FONT_DISPLAY);
+  }
 }
 export function intentIcon(intent) {
   return { attack: '⚔', defend: '🛡', buff: '▲', debuff: '✦', heal: '✚', summon: '◎' }[intent.kind] || '?';
 }
-export function drawIntentBubble(ctx, x, y, intent) { const label = `${intent.label} ${intentIcon(intent)}${intent.value}`;
-  setFont(ctx, FONT_DISPLAY, 21); const w = ctx.measureText(label).width + 30;
-  ctx.fillStyle = 'rgba(0,0,0,0.4)'; roundRectPath(ctx, x - w / 2 + 3, y + 4, w, 44, 22);
-  ctx.fill(); ctx.fillStyle = intent.kind === 'attack' ? PALETTE.coral : '#17506E';
-  roundRectPath(ctx, x - w / 2, y, w, 44, 22); ctx.fill();
-  ctx.strokeStyle = PALETTE.cream; ctx.lineWidth = 2.5;
-  ctx.stroke(); ctx.fillStyle = intent.kind === 'attack' ? PALETTE.coral : '#17506E';
-  ctx.beginPath(); ctx.moveTo(x - 9, y + 42);
-  ctx.lineTo(x + 9, y + 42); ctx.lineTo(x, y + 56);
-  ctx.closePath(); ctx.fill();
-  drawText(ctx, label, x, y + 23, 21, PALETTE.cream, 'center', FONT_DISPLAY);
+export function drawIntentBubble(ctx, x, y, intent, nextIntent, tier) {
+  const label = `${intentIcon(intent)} ${intent.value} ${intent.label}`;
+  setFont(ctx, FONT_DISPLAY, 25);
+  const mainW = ctx.measureText(label).width + 40;
+  const nextLabel = nextIntent ? `NEXT: ${nextIntent.label} ${intentIcon(nextIntent)}${nextIntent.value}` : '';
+  setFont(ctx, FONT_DISPLAY, 16);
+  const nextW = nextLabel ? ctx.measureText(nextLabel).width + 26 : 0;
+  const w = Math.max(mainW, nextW, 168);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  roundRectPath(ctx, x - w / 2 + 3, y + 5, w, 52, 14);
+  ctx.fill();
+  ctx.fillStyle = intent.kind === 'attack' ? PALETTE.coral : '#146B7E';
+  roundRectPath(ctx, x - w / 2, y, w, 52, 14);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.cream;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  drawText(ctx, label, x, y + 27, 25, PALETTE.cream, 'center', FONT_DISPLAY);
+  if (tier === 'boss' || tier === 'elite') {
+    const chip = tier === 'boss' ? '★ BOSS' : '♛ ELITE';
+    setFont(ctx, FONT_DISPLAY, 15);
+    const cw = ctx.measureText(chip).width + 18;
+    ctx.fillStyle = PALETTE.gold;
+    roundRectPath(ctx, x + w / 2 - cw + 6, y - 13, cw, 24, 12);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    drawPlainText(ctx, chip, x + w / 2 - cw / 2 + 6, y, 15, PALETTE.ink, 'center', FONT_DISPLAY);
+  }
+  if (nextLabel) {
+    ctx.fillStyle = 'rgba(6,22,34,0.95)';
+    roundRectPath(ctx, x - w / 2 + 8, y + 56, w - 16, 27, 9);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,0.75)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    drawText(ctx, nextLabel, x, y + 70, 16, PALETTE.glow, 'center', FONT_DISPLAY);
+    ctx.fillStyle = 'rgba(6,22,34,0.95)';
+    ctx.beginPath();
+    ctx.moveTo(x - 9, y + 81);
+    ctx.lineTo(x + 9, y + 81);
+    ctx.lineTo(x, y + 94);
+    ctx.closePath();
+    ctx.fill();
+  }
 } export function drawStatusPips(ctx, x, y, statuses) {
   const entries = []; if (statuses.burn > 0) entries.push([`Burn ${statuses.burn}`, '#FF8C42']);
   if (statuses.soaked > 0) entries.push([`Soaked ${statuses.soaked}`, '#5BC8E8']); if (statuses.weak > 0) entries.push([`Weak ${statuses.weak}`, '#B8A6D9']);
@@ -133,15 +173,60 @@ export function drawLightMeter(ctx, x, y, w, player, zone) { drawPanel(ctx, x, y
   } const markerX = barX + (player.light / player.maxLight) * barW;
   ctx.fillStyle = PALETTE.cream; ctx.beginPath();
   ctx.moveTo(markerX, y + 64); ctx.lineTo(markerX - 7, y + 54); ctx.lineTo(markerX + 7, y + 54); ctx.closePath(); ctx.fill();
-} // Consequence strip above the hand: what ending the turn costs, live math.
-export function drawPreviewStrip(ctx, x, y, w, combat, zone) { const incoming = incomingDamage(combat.enemies);
-  const lose = endTurnDamage(combat.enemies, combat.player.ward); ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  roundRectPath(ctx, x + 3, y + 4, w, 38, 10); ctx.fill(); const grad = ctx.createLinearGradient(x, y, x + w, y);
-  grad.addColorStop(0, '#5E1A10'); grad.addColorStop(1, '#8A2A14'); ctx.fillStyle = grad;
-  roundRectPath(ctx, x, y, w, 38, 10); ctx.fill(); ctx.strokeStyle = 'rgba(255,217,138,0.65)'; ctx.lineWidth = 2; ctx.stroke();
-  drawText(ctx, `TURN ${combat.turn}`, x + 16, y + 20, 17, PALETTE.glow, 'left', FONT_DISPLAY);
-  drawText(ctx, `INCOMING ${incoming} · WARD ${combat.player.ward} · LOSE ${lose} LIGHT IF END TURN`, x + w / 2 + 30, y + 20, 20, PALETTE.cream, 'center', FONT_DISPLAY);
-  if (zone.mult > 1) drawText(ctx, `🔥 +${Math.round((zone.mult - 1) * 100)}%`, x + w - 14, y + 20, 17, PALETTE.gold, 'right', FONT_DISPLAY);
+} // Plan strip: the exact card order the hand can play this turn, its total
+// damage, which foes fall, what you take, and next turn's incoming forecast.
+export function drawPlanStrip(ctx, x, y, w, combat, plan) {
+  const h = 44;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  roundRectPath(ctx, x + 3, y + 4, w, h, 12);
+  ctx.fill();
+  const grad = ctx.createLinearGradient(x, y, x + w, y);
+  grad.addColorStop(0, '#0B3548');
+  grad.addColorStop(0.62, '#0E4A5E');
+  grad.addColorStop(1, plan.take === 0 ? '#14532D' : '#5E1A10');
+  ctx.fillStyle = grad;
+  roundRectPath(ctx, x, y, w, h, 12);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.gold;
+  roundRectPath(ctx, x + 8, y + 7, 118, h - 14, 9);
+  ctx.fill();
+  drawPlainText(ctx, `PLAN · T${combat.turn}`, x + 67, y + h / 2 + 1, 19, PALETTE.ink, 'center', FONT_DISPLAY);
+  const steps = plan.steps.map((s, i) => `${'①②③④⑤'[i] || i + 1} ${s.card} ▸ ${s.target} ${s.dmg}`).join('  →  ');
+  const fell = plan.fells.length ? ` · FELLS ${plan.fells.join(' + ')}` : '';
+  const main = plan.steps.length
+    ? `${steps}   = ${plan.total} DMG${fell} · TAKE ${plan.take}`
+    : `INCOMING ${plan.incoming} · WARD ${combat.player.ward} · LOSE ${plan.take} LIGHT IF END TURN`;
+  const tail = `NEXT TURN ${plan.nextIncoming} INCOMING`;
+  let size = 21;
+  setFont(ctx, FONT_DISPLAY, size);
+  while (ctx.measureText(main).width + ctx.measureText(tail).width + 190 > w && size > 14) {
+    size -= 1;
+    setFont(ctx, FONT_DISPLAY, size);
+  }
+  drawText(ctx, main, x + 142, y + h / 2 + 1, size, PALETTE.cream, 'left', FONT_DISPLAY);
+  setFont(ctx, FONT_DISPLAY, 17);
+  const tailW = ctx.measureText(tail).width + 24;
+  ctx.fillStyle = 'rgba(6,22,34,0.92)';
+  roundRectPath(ctx, x + w - tailW - 8, y + 7, tailW, h - 14, 9);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,209,102,0.8)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  drawText(ctx, tail, x + w - tailW / 2 - 8, y + h / 2 + 1, 17, PALETTE.glow, 'center', FONT_DISPLAY);
+}
+// Foes' turn forecast panel: incoming now, your ward, verdict, next turn.
+export function drawForecastPanel(ctx, x, y, w, combat, plan) {
+  const h = 104;
+  drawPanel(ctx, x, y, w, h, 'rgba(8,30,44,0.96)');
+  drawText(ctx, "FOES' TURN FORECAST", x + 14, y + 19, 16, PALETTE.glow, 'left', FONT_DISPLAY);
+  drawText(ctx, `Incoming ${plan.incoming}`, x + 14, y + 43, 17, PALETTE.cream, 'left', FONT_DISPLAY);
+  drawText(ctx, `Your Ward ${combat.player.ward}`, x + w - 14, y + 43, 17, PALETTE.jade, 'right', FONT_DISPLAY);
+  const verdict = plan.take === 0 ? 'SAFE · TAKE 0' : `TAKE ${plan.take} LIGHT`;
+  drawText(ctx, verdict, x + w / 2, y + 70, 24, plan.take === 0 ? '#4ADE80' : '#FF7A4D', 'center', FONT_DISPLAY);
+  drawText(ctx, `Next turn: ${plan.nextIncoming} incoming`, x + w / 2, y + 92, 15, PALETTE.cream, 'center', FONT_DISPLAY);
 }
 const RARITY_FRAMES = {
   starter: '#8FA6B3',
@@ -309,6 +394,70 @@ function nameLines(ctx, name, maxWidth, size) {
   }
   return best ? best.lines : [name];
 }
+// The giant numeral a card advertises: its headline effect, from real data.
+export function cardPrimary(card) {
+  const fx = card.effects || [];
+  const find = (kind) => fx.find((e) => e.kind === kind);
+  const power = (key) => fx.find((e) => e.kind === 'power' && e.key === key);
+  let e;
+  if ((e = find('damage'))) return e.hits > 1 ? `${e.value}×${e.hits} DMG` : `${e.value} DMG`;
+  if ((e = find('damageAll'))) return `${e.value} ALL`;
+  if (find('damageFromWard')) return 'WARD DMG';
+  if ((e = find('ward'))) return `+${e.value} WARD`;
+  if ((e = find('heal'))) return `+${e.value} LIGHT`;
+  if ((e = power('burnPower'))) return `BURN +${e.value}`;
+  if ((e = power('koiHelper'))) return `KOI ${e.value}`;
+  if ((e = power('strengthPower'))) return `STR +${e.value}`;
+  if ((e = power('oilPower'))) return `OIL +${e.value}`;
+  if ((e = power('drawPower'))) return `DRAW +${e.value}`;
+  if ((e = power('healPower'))) return `+${e.value} LIGHT`;
+  if ((e = power('thornsPower'))) return `THORN ${e.value}`;
+  if (power('wardCarry')) return 'WARD KEEPS';
+  if ((e = find('oil'))) return `+${e.value} OIL`;
+  if ((e = find('draw'))) return `DRAW ${e.value}`;
+  if ((e = find('strength'))) return `STR +${e.value}`;
+  if ((e = find('glow'))) return `GLOW +${e.value}`;
+  if ((e = find('burn'))) return `BURN ${e.value}`;
+  if ((e = find('soaked'))) return `SOAK ${e.value}`;
+  if ((e = find('weak'))) return `WEAK ${e.value}`;
+  if ((e = find('vulnerable'))) return `VULN ${e.value}`;
+  if ((e = find('coins'))) return `+${e.value} COINS`;
+  return card.type.toUpperCase();
+}
+const SECONDARY_LABELS = {
+  burn: (v) => `Burn +${v}`,
+  soaked: (v) => `Soaked +${v}`,
+  weak: (v) => `Weak +${v}`,
+  vulnerable: (v) => `Vuln +${v}`,
+  ward: (v) => `Ward +${v}`,
+  draw: (v) => `Draw ${v}`,
+  oil: (v) => `Oil +${v}`,
+  heal: (v) => `Light +${v}`,
+  strength: (v) => `Str +${v}`,
+  glow: (v) => `Glow +${v}`,
+  coins: (v) => `Coins +${v}`,
+  exhaust: () => 'Exhaust',
+};
+export function cardSecondary(card) {
+  const fx = card.effects || [];
+  const priority = ['damage', 'damageAll', 'damageFromWard', 'ward', 'heal', 'oil', 'draw', 'strength', 'glow', 'burn', 'soaked', 'weak', 'vulnerable', 'coins'];
+  const primary = priority.map((k) => fx.find((e) => e.kind === k)).find(Boolean);
+  const parts = [];
+  for (const e of fx) {
+    if (e === primary) continue;
+    if (e.kind === 'koiTag') { parts.push('Koi +50%'); continue; }
+    if (e.kind === 'power') {
+      if (e.key === 'burnPower' && fx.length > 1) parts.push(`Burn +${e.value}/turn`);
+      else if (e.key === 'strengthPower') parts.push(`Str +${e.value}/turn`);
+      else if (e.key === 'koiHelper') parts.push(`Koi bites ${e.value}/turn`);
+      continue;
+    }
+    const label = SECONDARY_LABELS[e.kind];
+    if (label) parts.push(label(e.value));
+  }
+  if (card.type === 'Power' && parts.length === 0) return 'Lasts the whole fight';
+  return parts.slice(0, 2).join(' · ');
+}
 export function drawCard(ctx, card, x, y, w, h, options) {
   const opts = options || {};
   ctx.save();
@@ -325,7 +474,11 @@ export function drawCard(ctx, card, x, y, w, h, options) {
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.strokeStyle = RARITY_FRAMES[card.rarity] || '#888';
-  ctx.lineWidth = opts.highlight ? 6 : card.rarity === 'rare' ? 5 : 4;
+  ctx.lineWidth = opts.highlight ? 7 : card.rarity === 'rare' ? 6 : 5;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(22,34,43,0.85)';
+  ctx.lineWidth = 2;
+  roundRectPath(ctx, 3, 3, w - 6, h - 6, 12);
   ctx.stroke();
   if (opts.dim) {
     ctx.fillStyle = 'rgba(20,30,40,0.45)';
@@ -361,7 +514,7 @@ export function drawCard(ctx, card, x, y, w, h, options) {
   ctx.stroke();
   drawPlainText(ctx, card.unplayable ? '—' : String(card.cost), compact ? 20 : 23, 7 + bandH / 2, compact ? 16 : 18, PALETTE.ink, 'center', FONT_DISPLAY);
   const artY = 6 + bandH + 6;
-  const artH = compact ? h - artY - 30 : Math.round(h * 0.37);
+  const artH = compact ? h - artY - 46 : Math.round(h * 0.3);
   const artGrad = ctx.createLinearGradient(0, artY, 0, artY + artH);
   const stops = card.type === 'Attack' ? ['#8A2A14', '#E4573D'] : card.type === 'Power' ? ['#33245E', '#7A5FBF'] : card.unplayable ? ['#5B6B76', '#8FA3B0'] : ['#0B3B4D', '#1B8FA6'];
   artGrad.addColorStop(0, stops[0]); artGrad.addColorStop(1, stops[1]);
@@ -386,7 +539,7 @@ export function drawCard(ctx, card, x, y, w, h, options) {
   roundRectPath(ctx, 14, artY + 5, pillW, 18, 9);
   ctx.fill();
   drawPlainText(ctx, pillLabel, 14 + pillW / 2, artY + 15, 11, PALETTE.ink, 'center', FONT_DISPLAY);
-  let delta = card.unplayable ? '' : cardDeltaBadge(card);
+  let delta = card.unplayable || !compact ? '' : cardDeltaBadge(card);
   if (compact) delta = delta.replace('/turn', '').replace(' Light', '').replace(' Soaked', '').replace(' Burn', '').replace(' Ward', '').replace(' Oil', '');
   if (delta) {
     const dSize = compact ? 11 : 13;
@@ -398,21 +551,43 @@ export function drawCard(ctx, card, x, y, w, h, options) {
     ctx.strokeStyle = PALETTE.gold; ctx.lineWidth = 1.5; ctx.stroke();
     drawPlainText(ctx, delta, dx + dw / 2, artY + artH - 14, dSize, PALETTE.glow, 'center', FONT_DISPLAY);
   }
+  const primary = cardPrimary(card);
+  const numColor = card.type === 'Attack' ? '#B3271A' : card.type === 'Power' ? '#5B439E' : '#0E6B7E';
   if (compact) {
-    drawPlainText(ctx, card.type, w / 2, h - 15, 14, '#41505C', 'center');
+    let compactSize = 25;
+    setFont(ctx, FONT_DISPLAY, compactSize);
+    while (ctx.measureText(primary).width > w - 12 && compactSize > 13) {
+      compactSize -= 1;
+      setFont(ctx, FONT_DISPLAY, compactSize);
+    }
+    drawPlainText(ctx, primary, w / 2, h - 24, compactSize, numColor, 'center', FONT_DISPLAY);
     ctx.restore();
     return { x, y, w, h, card };
   }
-  const ruleText = (card.text || '').replace('Koi strike.', 'Koi: +50% vs Soaked.').replace(/Power: /g, '').replace(/ damage/g, ' dmg');
-  let ruleSize = 16;
-  let ruleLines = wrapText(ctx, ruleText, w - 24, ruleSize);
-  if (ruleLines.length > 3) {
-    ruleSize = 14;
-    ruleLines = wrapText(ctx, ruleText, w - 24, ruleSize);
+  const numY = artY + artH + Math.round(h * 0.13);
+  let numSize = Math.round(h * 0.2);
+  setFont(ctx, FONT_DISPLAY, numSize);
+  while (ctx.measureText(primary).width > w - 18 && numSize > 20) {
+    numSize -= 2;
+    setFont(ctx, FONT_DISPLAY, numSize);
   }
-  ruleLines.slice(0, 3).forEach((line, i) => {
-    drawPlainText(ctx, line, w / 2, artY + artH + 18 + i * (ruleSize + 4), ruleSize, PALETTE.ink, 'center');
-  });
+  drawPlainText(ctx, primary, w / 2, numY, numSize, numColor, 'center', FONT_DISPLAY);
+  const secondary = cardSecondary(card);
+  if (secondary) {
+    let secSize = 15;
+    setFont(ctx, FONT_BODY, secSize);
+    while (ctx.measureText(secondary).width > w - 20 && secSize > 11) {
+      secSize -= 1;
+      setFont(ctx, FONT_BODY, secSize);
+    }
+    drawPlainText(ctx, secondary, w / 2, numY + Math.round(h * 0.11), secSize, '#41505C', 'center');
+  }
+  if (opts.keyHint) {
+    ctx.fillStyle = 'rgba(22,34,43,0.92)';
+    roundRectPath(ctx, 8, h - 28, 34, 22, 7);
+    ctx.fill();
+    drawPlainText(ctx, `[${opts.keyHint}]`, 25, h - 16, 15, PALETTE.glow, 'center', FONT_DISPLAY);
+  }
 
   if (card.upgraded) {
     ctx.fillStyle = PALETTE.gold;
@@ -447,16 +622,43 @@ export function drawDamageNumber(ctx, x, y, text, color, size, alpha) {
   ctx.restore();
 }
 export function drawOilGauge(ctx, x, y, oil, maxOil) {
+  const halo = ctx.createRadialGradient(x, y, 10, x, y, 86);
+  halo.addColorStop(0, 'rgba(255,176,32,0.4)');
+  halo.addColorStop(1, 'rgba(255,176,32,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(x, y, 86, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath(); ctx.arc(x + 3, y + 4, 38, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(8,30,44,0.95)';
-  ctx.beginPath(); ctx.arc(x, y, 38, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,217,138,0.35)'; ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.arc(x, y, 31, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = PALETTE.amber; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(x, y, 31, -Math.PI / 2, -Math.PI / 2 + (oil / maxOil) * Math.PI * 2); ctx.stroke();
-  drawLantern(ctx, x, y - 12, 10, 0, 2);
-  drawText(ctx, `${oil}/${maxOil}`, x, y + 16, 24, PALETTE.cream, 'center', FONT_DISPLAY); drawText(ctx, 'OIL', x, y + 52, 15, PALETTE.glow, 'center', FONT_DISPLAY);
+  ctx.beginPath(); ctx.arc(x + 4, y + 5, 56, 0, Math.PI * 2); ctx.fill();
+  const body = ctx.createRadialGradient(x - 16, y - 18, 8, x, y, 58);
+  body.addColorStop(0, '#FFD166');
+  body.addColorStop(0.55, '#F59E0B');
+  body.addColorStop(1, '#B45309');
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.arc(x, y, 56, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PALETTE.cream; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(x, y, 56, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,40,0,0.45)'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(x, y, 47, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#FFF3C4'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x, y, 47, -Math.PI / 2, -Math.PI / 2 + (oil / maxOil) * Math.PI * 2); ctx.stroke();
+  drawText(ctx, `${oil}/${maxOil}`, x, y - 8, 42, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawText(ctx, 'OIL', x, y + 24, 19, PALETTE.cream, 'center', FONT_DISPLAY);
+}
+export function drawEnemyPlate(ctx, x, y, enemy) {
+  const w = 216;
+  const h = 62;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  roundRectPath(ctx, x - w / 2 + 3, y + 4, w, h, 12);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(6,22,34,0.94)';
+  roundRectPath(ctx, x - w / 2, y, w, h, 12);
+  ctx.fill();
+  ctx.strokeStyle = enemy.tier === 'boss' ? PALETTE.gold : 'rgba(255,209,102,0.65)';
+  ctx.lineWidth = enemy.tier === 'boss' ? 3.5 : 2.2;
+  ctx.stroke();
+  const name = enemy.phase === 2 ? `${enemy.name} · PHASE 2` : enemy.name;
+  drawText(ctx, name, x, y + 17, 20, PALETTE.cream, 'center', FONT_DISPLAY);
+  drawHpBar(ctx, x - 92, y + 32, 184, enemy.hp, enemy.maxHp, enemy.ward);
 }
 export function drawPileStack(ctx, x, y, count, label, faceColor) {
   for (let i = 2; i >= 0; i--) {

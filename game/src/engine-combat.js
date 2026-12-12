@@ -25,22 +25,29 @@ export function createCombatantState(definition, pressure) {
     ward: 0,
     statuses: emptyStatuses(),
     intent: null,
+    nextIntent: null,
     phase: 1,
     alive: true,
   };
 }
-export function rollIntent(combat, enemy) {
+function rollOneIntent(combat, enemy) {
   const table = enemy.phase === 2 && enemy.definition.phaseMoves
     ? enemy.definition.phaseMoves
     : enemy.definition.moves;
   const entries = table.map((m) => ({ weight: m.weight, value: m }));
   const chosen = combat.rng.weightedPick(entries);
   const damageBonus = (combat.pressure - 1) + (hasKeepsakeEffect(combat.keepsakes, 'maxOil') && combat.keepsakes.some((k) => k.name === 'Serpent Heart') ? 1 : 0);
-  enemy.intent = {
+  return {
     kind: chosen.kind,
     value: chosen.kind === 'attack' ? chosen.value + damageBonus : chosen.value,
     label: chosen.label,
   };
+}
+// Intents are pre-rolled one turn ahead: enemy.nextIntent is the exact move
+// the foe will show next turn, so the forecast UI never guesses.
+export function rollIntent(combat, enemy) {
+  enemy.intent = enemy.nextIntent || rollOneIntent(combat, enemy);
+  enemy.nextIntent = rollOneIntent(combat, enemy);
   return enemy.intent;
 }
 export function createCombat(options) {
@@ -191,6 +198,7 @@ export function checkBossPhase(combat, enemy) {
   if (enemy.definition.phaseMoves && enemy.phase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp / 2) {
     enemy.phase = 2;
     combat.log.push(`${enemy.name} enters its second phase!`);
+    enemy.nextIntent = null;
     rollIntent(combat, enemy);
     return true;
   }
