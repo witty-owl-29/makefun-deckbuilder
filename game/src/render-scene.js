@@ -29,6 +29,14 @@ export function drawSkyAndWater(ctx, w, h, t) {
   drawTempleSilhouettes(ctx, w, h);
   drawDistantLanterns(ctx, w, h, t);
   drawWaterRipples(ctx, w, h, t);
+  ctx.fillStyle = 'rgba(255,246,229,0.16)';
+  for (let i = 0; i < 9; i++) {
+    const ry = h * 0.6 + i * 26;
+    const rw = 26 + i * 9 + Math.sin(t * 1.6 + i * 2.1) * 8;
+    ctx.beginPath();
+    ctx.ellipse(w * 0.8 + Math.sin(t + i * 1.7) * 6, ry, rw, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 function drawMoon(ctx, x, y, r) {
   const halo = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 3.2);
@@ -150,95 +158,61 @@ export function drawLantern(ctx, x, y, size, t, flickerSeed) {
   ctx.ellipse(x, y, size * 0.3, size * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
 }
-export function drawBoat(ctx, x, y, scale, t, ward) {
-  const bob = Math.sin(t * 1.4) * 3;
-  const by = y + bob;
-  drawReflection(ctx, x, by + 26 * scale, 120 * scale, 'rgba(255,179,71,0.8)');
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath();
-  ctx.ellipse(x, by + 30 * scale, 130 * scale, 14 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = PALETTE.woodDark;
-  ctx.beginPath();
-  ctx.moveTo(x - 130 * scale, by);
-  ctx.lineTo(x + 130 * scale, by);
-  ctx.lineTo(x + 96 * scale, by + 34 * scale);
-  ctx.lineTo(x - 96 * scale, by + 34 * scale);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = PALETTE.wood;
-  ctx.beginPath();
-  ctx.moveTo(x - 130 * scale, by);
-  ctx.lineTo(x + 130 * scale, by);
-  ctx.lineTo(x + 118 * scale, by + 14 * scale);
-  ctx.lineTo(x - 118 * scale, by + 14 * scale);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-  ctx.lineWidth = 2;
-  for (let i = -2; i <= 2; i++) {
-    ctx.beginPath();
-    ctx.moveTo(x + i * 44 * scale, by + 2);
-    ctx.lineTo(x + i * 38 * scale, by + 30 * scale);
+export function drawBoat(ctx, x, y, scale, t, ward) { const bob = Math.sin(t * 1.4) * 3;
+  const by = y + bob; drawReflection(ctx, x, by + 26 * scale, 120 * scale, 'rgba(255,179,71,0.8)');
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath();
+  ctx.ellipse(x, by + 30 * scale, 130 * scale, 14 * scale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = PALETTE.woodDark; ctx.beginPath();
+  ctx.moveTo(x - 130 * scale, by); ctx.lineTo(x + 130 * scale, by);
+  ctx.lineTo(x + 96 * scale, by + 34 * scale); ctx.lineTo(x - 96 * scale, by + 34 * scale);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PALETTE.wood; ctx.beginPath();
+  ctx.moveTo(x - 130 * scale, by); ctx.lineTo(x + 130 * scale, by);
+  ctx.lineTo(x + 118 * scale, by + 14 * scale); ctx.lineTo(x - 118 * scale, by + 14 * scale);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2;
+  for (let i = -2; i <= 2; i++) { ctx.beginPath();
+    ctx.moveTo(x + i * 44 * scale, by + 2); ctx.lineTo(x + i * 38 * scale, by + 30 * scale);
     ctx.stroke();
-  }
-  ctx.strokeStyle = PALETTE.woodDark;
-  ctx.lineWidth = 5 * scale;
-  ctx.beginPath();
-  ctx.moveTo(x + 10 * scale, by);
-  ctx.lineTo(x + 10 * scale, by - 120 * scale);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x - 46 * scale, by - 108 * scale);
-  ctx.lineTo(x + 66 * scale, by - 108 * scale);
-  ctx.stroke();
-  drawLantern(ctx, x - 40 * scale, by - 88 * scale, 13 * scale, t, 1);
-  drawLantern(ctx, x + 10 * scale, by - 94 * scale, 15 * scale, t, 2);
-  drawLantern(ctx, x + 60 * scale, by - 88 * scale, 13 * scale, t, 3);
-  ctx.strokeStyle = '#0E2233';
-  ctx.lineWidth = 6 * scale;
-  ctx.beginPath();
-  ctx.moveTo(x - 40 * scale, by - 58 * scale);
-  ctx.lineTo(x - 96 * scale, by + 26 * scale);
-  ctx.stroke();
-  ctx.fillStyle = '#17506E';
-  ctx.beginPath();
-  ctx.moveTo(x - 70 * scale, by + 2 * scale);
-  ctx.lineTo(x - 64 * scale, by - 56 * scale);
-  ctx.lineTo(x - 38 * scale, by - 56 * scale);
-  ctx.lineTo(x - 34 * scale, by + 2 * scale);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.glow;
-  ctx.lineWidth = 5 * scale;
-  ctx.beginPath();
-  ctx.moveTo(x - 66 * scale, by - 34 * scale);
-  ctx.lineTo(x - 36 * scale, by - 22 * scale);
-  ctx.stroke();
-  ctx.strokeStyle = '#17506E';
-  ctx.lineWidth = 7 * scale;
-  ctx.beginPath();
-  ctx.moveTo(x - 56 * scale, by - 48 * scale);
-  ctx.lineTo(x - 76 * scale, by - 30 * scale);
-  ctx.stroke();
-  ctx.fillStyle = '#F2C9A0';
-  ctx.beginPath();
-  ctx.arc(x - 52 * scale, by - 68 * scale, 13 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = PALETTE.coral;
-  ctx.beginPath();
-  ctx.ellipse(x - 52 * scale, by - 79 * scale, 24 * scale, 6 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(x - 52 * scale, by - 83 * scale, 12 * scale, 7 * scale, 0, Math.PI, Math.PI * 2);
-  ctx.fill();
-  drawLantern(ctx, x + 122 * scale, by - 26 * scale, 17 * scale, t, 7);
-  if (ward > 0) {
-    ctx.strokeStyle = 'rgba(62,198,184,0.85)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(x, by - 40 * scale, 150 * scale, 105 * scale, 0, Math.PI * 1.05, Math.PI * 1.95);
-    ctx.stroke();
+  } ctx.strokeStyle = PALETTE.woodDark;
+  ctx.lineWidth = 5 * scale; ctx.beginPath();
+  ctx.moveTo(x + 10 * scale, by); ctx.lineTo(x + 10 * scale, by - 120 * scale);
+  ctx.stroke(); ctx.beginPath();
+  ctx.moveTo(x - 46 * scale, by - 108 * scale); ctx.lineTo(x + 66 * scale, by - 108 * scale);
+  ctx.stroke(); drawLantern(ctx, x - 40 * scale, by - 88 * scale, 13 * scale, t, 1);
+  drawLantern(ctx, x + 10 * scale, by - 94 * scale, 15 * scale, t, 2); drawLantern(ctx, x + 60 * scale, by - 88 * scale, 13 * scale, t, 3);
+  ctx.strokeStyle = '#8A5A33'; ctx.lineWidth = 7 * scale;
+  ctx.beginPath(); ctx.moveTo(x - 40 * scale, by - 58 * scale);
+  ctx.lineTo(x - 96 * scale, by + 26 * scale); ctx.stroke();
+  ctx.fillStyle = '#17506E'; ctx.beginPath();
+  ctx.moveTo(x - 70 * scale, by + 2 * scale); ctx.lineTo(x - 64 * scale, by - 56 * scale);
+  ctx.lineTo(x - 38 * scale, by - 56 * scale); ctx.lineTo(x - 34 * scale, by + 2 * scale);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = PALETTE.glow; ctx.lineWidth = 5 * scale;
+  ctx.beginPath(); ctx.moveTo(x - 66 * scale, by - 34 * scale);
+  ctx.lineTo(x - 36 * scale, by - 22 * scale); ctx.stroke();
+  ctx.strokeStyle = '#17506E'; ctx.lineWidth = 7 * scale;
+  ctx.beginPath(); ctx.moveTo(x - 56 * scale, by - 48 * scale);
+  ctx.lineTo(x - 76 * scale, by - 30 * scale); ctx.stroke();
+  ctx.strokeStyle = PALETTE.coral; ctx.lineWidth = 7 * scale;
+  ctx.beginPath(); ctx.moveTo(x - 62 * scale, by - 52 * scale);
+  ctx.quadraticCurveTo(x - 88 * scale, by - 44 * scale, x - 96 * scale, by - 26 * scale); ctx.stroke();
+  ctx.fillStyle = '#F2C9A0'; ctx.beginPath();
+  ctx.arc(x - 52 * scale, by - 68 * scale, 14 * scale, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(74,44,23,0.85)'; ctx.beginPath();
+  ctx.ellipse(x - 46 * scale, by - 60 * scale, 8 * scale, 10 * scale, 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = PALETTE.ink; ctx.beginPath();
+  ctx.arc(x - 44 * scale, by - 70 * scale, 2.2 * scale, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = PALETTE.coral; ctx.beginPath();
+  ctx.ellipse(x - 52 * scale, by - 80 * scale, 27 * scale, 6.5 * scale, -0.06, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x - 52 * scale, by - 84 * scale, 13 * scale, 8 * scale, 0, Math.PI, Math.PI * 2);
+  ctx.fill(); ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 3 * scale; ctx.beginPath();
+  ctx.moveTo(x - 78 * scale, by - 79 * scale); ctx.lineTo(x - 26 * scale, by - 82 * scale);
+  ctx.stroke(); drawLantern(ctx, x + 122 * scale, by - 26 * scale, 17 * scale, t, 7);
+  if (ward > 0) { ctx.strokeStyle = 'rgba(62,198,184,0.85)';
+    ctx.lineWidth = 4; ctx.beginPath();
+    ctx.ellipse(x, by - 40 * scale, 150 * scale, 105 * scale, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
   }
 }
 export function drawSpirit(ctx, x, y, scale, shape, t, hitFlash) {
@@ -275,35 +249,36 @@ function spiritColor(shape) {
   };
   return colors[shape] || '#7A8CA3';
 }
-function drawMaskSpirit(ctx, x, y, s, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(x, y, 52 * s, 66 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.coral;
-  ctx.lineWidth = 5 * s;
-  ctx.stroke();
-  ctx.fillStyle = PALETTE.coral;
-  ctx.beginPath();
-  ctx.ellipse(x - 20 * s, y - 14 * s, 9 * s, 13 * s, 0.2, 0, Math.PI * 2);
-  ctx.ellipse(x + 20 * s, y - 14 * s, 9 * s, 13 * s, -0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 4 * s;
-  ctx.beginPath();
-  ctx.arc(x, y + 26 * s, 20 * s, Math.PI * 1.15, Math.PI * 1.85);
-  ctx.stroke();
-  ctx.fillStyle = PALETTE.coral;
-  ctx.beginPath();
-  ctx.moveTo(x - 30 * s, y - 58 * s);
-  ctx.lineTo(x - 12 * s, y - 84 * s);
-  ctx.lineTo(x - 4 * s, y - 56 * s);
-  ctx.closePath();
-  ctx.moveTo(x + 30 * s, y - 58 * s);
-  ctx.lineTo(x + 12 * s, y - 84 * s);
-  ctx.lineTo(x + 4 * s, y - 56 * s);
-  ctx.closePath();
-  ctx.fill();
+function drawMaskSpirit(ctx, x, y, s, color) { ctx.fillStyle = color;
+  ctx.beginPath(); ctx.ellipse(x, y, 52 * s, 66 * s, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.strokeStyle = PALETTE.coral;
+  ctx.lineWidth = 5 * s; ctx.stroke();
+  ctx.fillStyle = PALETTE.coral; ctx.beginPath();
+  ctx.ellipse(x - 20 * s, y - 14 * s, 9 * s, 13 * s, 0.2, 0, Math.PI * 2); ctx.ellipse(x + 20 * s, y - 14 * s, 9 * s, 13 * s, -0.2, 0, Math.PI * 2);
+  ctx.fill(); ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 4 * s; ctx.beginPath();
+  ctx.arc(x, y + 26 * s, 20 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.fillStyle = PALETTE.coral; ctx.beginPath();
+  ctx.moveTo(x - 30 * s, y - 58 * s); ctx.lineTo(x - 12 * s, y - 84 * s);
+  ctx.lineTo(x - 4 * s, y - 56 * s); ctx.closePath();
+  ctx.moveTo(x + 30 * s, y - 58 * s); ctx.lineTo(x + 12 * s, y - 84 * s);
+  ctx.lineTo(x + 4 * s, y - 56 * s); ctx.closePath();
+  ctx.fill(); ctx.strokeStyle = 'rgba(30,42,51,0.55)';
+  ctx.lineWidth = 2.5 * s; ctx.beginPath();
+  ctx.moveTo(x + 6 * s, y - 62 * s); ctx.lineTo(x - 2 * s, y - 34 * s);
+  ctx.lineTo(x + 8 * s, y - 12 * s); ctx.stroke();
+  ctx.strokeStyle = 'rgba(91,200,232,0.85)'; ctx.lineWidth = 4 * s;
+  ctx.lineCap = 'round'; for (const dx of [-20, 20]) {
+    ctx.beginPath(); ctx.moveTo(x + dx * s, y + 2 * s);
+    ctx.quadraticCurveTo(x + (dx + 3) * s, y + 22 * s, x + dx * s, y + 40 * s); ctx.stroke();
+  } ctx.strokeStyle = 'rgba(232,220,195,0.8)';
+  ctx.lineWidth = 3 * s; for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(x + i * 12 * s, y + 60 * s);
+    ctx.quadraticCurveTo(x + (i * 12 + 4) * s, y + 66 * s, x + i * 10 * s, y + 74 * s); ctx.stroke();
+  } const eyeGlow = ctx.createRadialGradient(x, y - 14 * s, 2, x, y - 14 * s, 34 * s);
+  eyeGlow.addColorStop(0, 'rgba(255,122,77,0.5)'); eyeGlow.addColorStop(1, 'rgba(255,122,77,0)');
+  ctx.fillStyle = eyeGlow; ctx.beginPath();
+  ctx.arc(x, y - 14 * s, 34 * s, 0, Math.PI * 2); ctx.fill();
 }
 function drawSerpent(ctx, x, y, s, color) {
   ctx.lineCap = 'round';
@@ -447,26 +422,34 @@ function drawDragon(ctx, x, y, s, color) {
   ctx.arc(x, y + 14 * s, 34 * s, Math.PI * 0.15, Math.PI * 0.85);
   ctx.stroke();
 }
-function drawKiteSpirit(ctx, x, y, s, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x, y - 70 * s);
-  ctx.lineTo(x + 48 * s, y - 6 * s);
-  ctx.lineTo(x, y + 44 * s);
-  ctx.lineTo(x - 48 * s, y - 6 * s);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = PALETTE.cream;
-  ctx.beginPath();
-  ctx.arc(x - 13 * s, y - 18 * s, 6 * s, 0, Math.PI * 2);
-  ctx.arc(x + 13 * s, y - 18 * s, 6 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.gold;
-  ctx.lineWidth = 3 * s;
-  ctx.beginPath();
-  ctx.moveTo(x, y + 44 * s);
-  ctx.quadraticCurveTo(x - 18 * s, y + 74 * s, x + 10 * s, y + 100 * s);
-  ctx.stroke();
+function drawKiteSpirit(ctx, x, y, s, color) { ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x, y - 70 * s);
+  ctx.lineTo(x + 48 * s, y - 6 * s); ctx.lineTo(x, y + 44 * s);
+  ctx.lineTo(x - 48 * s, y - 6 * s); ctx.closePath();
+  ctx.fill(); ctx.strokeStyle = 'rgba(255,246,229,0.75)';
+  ctx.lineWidth = 3 * s; ctx.beginPath();
+  ctx.moveTo(x, y - 54 * s); ctx.lineTo(x + 34 * s, y - 6 * s);
+  ctx.lineTo(x, y + 30 * s); ctx.lineTo(x - 34 * s, y - 6 * s);
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 70 * s);
+  ctx.lineTo(x, y + 44 * s); ctx.moveTo(x - 48 * s, y - 6 * s);
+  ctx.lineTo(x + 48 * s, y - 6 * s); ctx.stroke();
+  ctx.fillStyle = PALETTE.gold; ctx.beginPath();
+  ctx.arc(x, y - 6 * s, 7 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = PALETTE.cream; ctx.beginPath();
+  ctx.arc(x - 15 * s, y - 24 * s, 6.5 * s, 0, Math.PI * 2); ctx.arc(x + 15 * s, y - 24 * s, 6.5 * s, 0, Math.PI * 2);
+  ctx.fill(); ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath(); ctx.arc(x - 15 * s, y - 24 * s, 2.6 * s, 0, Math.PI * 2);
+  ctx.arc(x + 15 * s, y - 24 * s, 2.6 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PALETTE.gold; ctx.lineWidth = 3 * s;
+  ctx.beginPath(); ctx.moveTo(x, y + 44 * s);
+  ctx.quadraticCurveTo(x - 16 * s, y + 58 * s, x + 8 * s, y + 74 * s); ctx.stroke();
+  for (const [bx, by, bc] of [[-6, 52, PALETTE.coral], [0, 63, PALETTE.jade], [7, 72, PALETTE.gold]]) { ctx.fillStyle = bc;
+    ctx.beginPath(); ctx.moveTo(x + bx * s, y + (by - 9) * s);
+    ctx.lineTo(x + (bx + 8) * s, y + by * s); ctx.lineTo(x + bx * s, y + (by + 9) * s);
+    ctx.lineTo(x + (bx - 8) * s, y + by * s); ctx.closePath();
+    ctx.fill();
+  }
 }
 function drawKoiSpirit(ctx, x, y, s, color) {
   ctx.fillStyle = color;
@@ -535,40 +518,44 @@ function drawMoonSpirit(ctx, x, y, s, color) {
   ctx.arc(x - 22 * s, y - 8 * s, 6 * s, 0, Math.PI * 2);
   ctx.fill();
 }
-function drawWraithSpirit(ctx, x, y, s, color, shape) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x - 42 * s, y + 58 * s);
-  ctx.quadraticCurveTo(x - 52 * s, y - 30 * s, x, y - 58 * s);
-  ctx.quadraticCurveTo(x + 52 * s, y - 30 * s, x + 42 * s, y + 58 * s);
-  ctx.quadraticCurveTo(x + 24 * s, y + 40 * s, x + 10 * s, y + 58 * s);
-  ctx.quadraticCurveTo(x - 6 * s, y + 40 * s, x - 20 * s, y + 58 * s);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#FFF3C4';
-  ctx.beginPath();
-  ctx.ellipse(x - 14 * s, y - 24 * s, 6 * s, 9 * s, 0, 0, Math.PI * 2);
-  ctx.ellipse(x + 14 * s, y - 24 * s, 6 * s, 9 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(30,42,51,0.7)';
-  ctx.lineWidth = 3 * s;
-  ctx.beginPath();
-  ctx.arc(x, y + 2 * s, 12 * s, Math.PI * 1.1, Math.PI * 1.9);
-  ctx.stroke();
-  if (shape === 'moth') {
-    ctx.fillStyle = 'rgba(255,217,138,0.8)';
-    ctx.beginPath();
-    ctx.ellipse(x - 52 * s, y - 26 * s, 30 * s, 14 * s, -0.5, 0, Math.PI * 2);
-    ctx.ellipse(x + 52 * s, y - 26 * s, 30 * s, 14 * s, 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (shape === 'pyre' || shape === 'swarm') {
-    ctx.fillStyle = PALETTE.amber;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 96 * s);
-    ctx.quadraticCurveTo(x + 18 * s, y - 66 * s, x + 8 * s, y - 52 * s);
-    ctx.quadraticCurveTo(x - 8 * s, y - 52 * s, x - 18 * s, y - 66 * s);
-    ctx.closePath();
+function drawWraithSpirit(ctx, x, y, s, color, shape) { ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x - 42 * s, y + 58 * s);
+  ctx.quadraticCurveTo(x - 52 * s, y - 30 * s, x, y - 58 * s); ctx.quadraticCurveTo(x + 52 * s, y - 30 * s, x + 42 * s, y + 58 * s);
+  ctx.quadraticCurveTo(x + 24 * s, y + 40 * s, x + 10 * s, y + 58 * s); ctx.quadraticCurveTo(x - 6 * s, y + 40 * s, x - 20 * s, y + 58 * s);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#FFF3C4'; ctx.beginPath();
+  ctx.ellipse(x - 14 * s, y - 24 * s, 6 * s, 9 * s, 0, 0, Math.PI * 2); ctx.ellipse(x + 14 * s, y - 24 * s, 6 * s, 9 * s, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.strokeStyle = 'rgba(30,42,51,0.7)';
+  ctx.lineWidth = 3 * s; ctx.beginPath();
+  ctx.arc(x, y + 2 * s, 12 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  if (shape === 'moth') { ctx.fillStyle = 'rgba(255,217,138,0.85)';
+    ctx.beginPath(); ctx.ellipse(x - 54 * s, y - 28 * s, 32 * s, 15 * s, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(x + 54 * s, y - 28 * s, 32 * s, 15 * s, 0.5, 0, Math.PI * 2); ctx.ellipse(x - 46 * s, y + 6 * s, 24 * s, 11 * s, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(x + 46 * s, y + 6 * s, 24 * s, 11 * s, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = PALETTE.coral; ctx.beginPath();
+    ctx.arc(x - 58 * s, y - 34 * s, 5 * s, 0, Math.PI * 2); ctx.arc(x + 58 * s, y - 34 * s, 5 * s, 0, Math.PI * 2);
+    ctx.fill(); ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3 * s; ctx.beginPath();
+    ctx.moveTo(x - 8 * s, y - 52 * s); ctx.quadraticCurveTo(x - 26 * s, y - 76 * s, x - 38 * s, y - 80 * s);
+    ctx.moveTo(x + 8 * s, y - 52 * s); ctx.quadraticCurveTo(x + 26 * s, y - 76 * s, x + 38 * s, y - 80 * s);
+    ctx.stroke();
+  } if (shape === 'monk') {
+    ctx.strokeStyle = PALETTE.gold; ctx.lineWidth = 4 * s;
+    ctx.beginPath(); ctx.arc(x, y + 6 * s, 26 * s, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke(); ctx.fillStyle = PALETTE.gold;
+    for (let i = 0; i < 7; i++) { const a = Math.PI * (0.2 + i * 0.1);
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * 26 * s, y + 6 * s + Math.sin(a) * 26 * s, 3.4 * s, 0, Math.PI * 2);
+      ctx.fill();
+    } ctx.fillStyle = '#C9A227';
+    ctx.beginPath(); ctx.moveTo(x - 16 * s, y + 44 * s);
+    ctx.quadraticCurveTo(x - 18 * s, y + 18 * s, x, y + 14 * s); ctx.quadraticCurveTo(x + 18 * s, y + 18 * s, x + 16 * s, y + 44 * s);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = PALETTE.coral; ctx.beginPath();
+    ctx.arc(x, y + 48 * s, 5 * s, 0, Math.PI * 2); ctx.fill();
+  } if (shape === 'pyre' || shape === 'swarm') {
+    ctx.fillStyle = PALETTE.amber; ctx.beginPath();
+    ctx.moveTo(x, y - 96 * s); ctx.quadraticCurveTo(x + 18 * s, y - 66 * s, x + 8 * s, y - 52 * s);
+    ctx.quadraticCurveTo(x - 8 * s, y - 52 * s, x - 18 * s, y - 66 * s); ctx.closePath();
     ctx.fill();
   }
 }
@@ -588,10 +575,10 @@ export function drawForegroundReeds(ctx, w, h, t) {
   ctx.strokeStyle = 'rgba(10,40,38,0.95)';
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
-  const reedXs = [30, 58, 92, w - 40, w - 76, w - 116, 150, w - 170];
+  const reedXs = [18, 42, 66, 92, 118, w - 24, w - 52, w - 82, w - 112, w - 146, 152, w - 184];
   reedXs.forEach((x, i) => {
     const sway = Math.sin(t * 1.1 + i * 1.3) * 5;
-    const height = 90 + (i % 4) * 26;
+    const height = 120 + (i % 4) * 34;
     ctx.beginPath();
     ctx.moveTo(x, h);
     ctx.quadraticCurveTo(x + sway * 0.4, h - height * 0.6, x + sway, h - height);

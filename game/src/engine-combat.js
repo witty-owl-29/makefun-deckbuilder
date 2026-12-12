@@ -4,6 +4,14 @@ export const STATUS_NAMES = ['burn', 'soaked', 'weak', 'vulnerable', 'strength',
 export function emptyStatuses() {
   return { burn: 0, soaked: 0, weak: 0, vulnerable: 0, strength: 0, glow: 0 };
 }
+// Lantern Light zones: BLAZE (top third) Burn/koi +25%, GLOW +10%, DIM none.
+export function lightZone(light, maxLight) {
+  const blazeMin = Math.ceil((maxLight * 2) / 3);
+  const glowMin = Math.ceil(maxLight / 3);
+  if (light >= blazeMin) return { id: 'blaze', label: 'BLAZE', mult: 1.25, blazeMin, glowMin, forecast: `Glow at ≤${blazeMin - 1}` };
+  if (light >= glowMin) return { id: 'glow', label: 'GLOW', mult: 1.1, blazeMin, glowMin, forecast: `Blaze at ≥${blazeMin}` };
+  return { id: 'dim', label: 'DIM', mult: 1, blazeMin, glowMin, forecast: `Glow at ≥${glowMin}` };
+}
 export function createCombatantState(definition, pressure) {
   const hpScale = 1 + (pressure - 1) * 0.12;
   const maxHp = Math.round(definition.maxHp * hpScale);
@@ -140,7 +148,8 @@ function tickBurn(combat, enemy) {
   const burnBonus = keepsakeValue(combat.keepsakes, 'burnBonus') + powerValue(combat, 'burnPower');
   if (enemy) {
     if (enemy.statuses.burn > 0 && enemy.alive) {
-      const amount = enemy.statuses.burn + burnBonus;
+      const zone = lightZone(combat.player.light, combat.player.maxLight);
+      const amount = Math.floor((enemy.statuses.burn + burnBonus) * zone.mult);
       enemy.hp -= amount;
       combat.stats.damageDealt += amount;
       combat.log.push(`${enemy.name} burns for ${amount}.`);
@@ -161,6 +170,7 @@ export function computeDamage(combat, base, target, options) {
   if (opts.attackerWeak) amount = Math.floor(amount * 0.75);
   if (target && target.statuses.vulnerable > 0) amount = Math.floor(amount * 1.5);
   if (target && opts.koi && target.statuses.soaked > 0) amount = Math.floor(amount * 1.5);
+  if (opts.koi) amount = Math.floor(amount * lightZone(combat.player.light, combat.player.maxLight).mult);
   return Math.max(0, amount);
 }
 export function dealDamageToEnemy(combat, enemy, base, options) {

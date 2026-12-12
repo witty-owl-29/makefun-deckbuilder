@@ -9,7 +9,8 @@ import { KEEPSAKES, keepsakeByName } from '../game/src/data-keepsakes.js';
 import { ENEMIES, enemyByName, bossForAct } from '../game/src/data-enemies.js';
 import { EVENTS } from '../game/src/data-events.js';
 import { ELIXIRS } from '../game/src/data-elixirs.js';
-import { createCombat, playCard, endPlayerTurn, canPlayCard, totalCardsInCombat, dealDamageToEnemy, damagePlayer, healPlayer, useElixir } from '../game/src/engine-combat.js';
+import { createCombat, playCard, endPlayerTurn, canPlayCard, totalCardsInCombat, dealDamageToEnemy, damagePlayer, healPlayer, useElixir, lightZone, computeDamage } from '../game/src/engine-combat.js';
+import { cardDeltaBadge, incomingDamage, endTurnDamage } from '../game/src/render-ui.js';
 import { generateActMap, bossReachable, hasDeadEnd, countPathsToBoss, countNodeTypes, mapSignature } from '../game/src/engine-map.js';
 import {
   createRun, createMeta, applyMetaUnlocks, pressureModifiers, moveToNode, reachableNodeIds,
@@ -149,9 +150,11 @@ assert(CARD_POOL.every((c) => c.upEffects.length > 0 && c.upText !== c.text || c
   enemy.statuses.vulnerable = 0;
   enemy.hp = enemy.maxHp;
   enemy.statuses.soaked = 2;
+  combat.player.light = 20;
   const hp2 = enemy.hp;
   dealDamageToEnemy(combat, enemy, 10, { koi: true });
-  eq(hp2 - enemy.hp, 15, 'Soaked: koi damage +50% (10 -> 15)');
+  eq(hp2 - enemy.hp, 15, 'Soaked: koi damage +50% in Dim zone (10 -> 15)');
+  combat.player.light = 70;
   enemy.statuses.soaked = 0;
   enemy.hp = enemy.maxHp;
   combat.player.statuses.weak = 1;
@@ -175,6 +178,63 @@ assert(CARD_POOL.every((c) => c.upEffects.length > 0 && c.upText !== c.text || c
   glowCombat.player.statuses.glow = 3;
   endPlayerTurn(glowCombat);
   assert(glowCombat.player.ward >= 3, 'Lantern Glow grants Ward each turn');
+}
+
+// --- 5b. Lantern Light zones, named intents, preview strip, delta badges -----
+{
+  eq(lightZone(54, 70).id, 'blaze', 'Light 54/70 is BLAZE');
+  eq(lightZone(47, 70).id, 'blaze', 'Light 47/70 is BLAZE (threshold)');
+  eq(lightZone(46, 70).id, 'glow', 'Light 46/70 is GLOW');
+  eq(lightZone(24, 70).id, 'glow', 'Light 24/70 is GLOW (threshold)');
+  eq(lightZone(23, 70).id, 'dim', 'Light 23/70 is DIM');
+  eq(lightZone(54, 70).mult, 1.25, 'BLAZE multiplier is +25%');
+  eq(lightZone(30, 70).mult, 1.1, 'GLOW multiplier is +10%');
+  const burnBlaze = testCombat('zone-burn', ['Drowned Mask']);
+  burnBlaze.player.light = 54;
+  burnBlaze.enemies[0].hp = 28;
+  burnBlaze.enemies[0].statuses.burn = 4;
+  burnBlaze.enemies[0].intent = { kind: 'defend', value: 6, label: 'Sink' };
+  endPlayerTurn(burnBlaze);
+  eq(burnBlaze.enemies[0].hp, 23, 'BLAZE Burn tick: 4 stacks deal 5');
+  const burnDim = testCombat('zone-burn-dim', ['Drowned Mask']);
+  burnDim.player.light = 20;
+  burnDim.enemies[0].hp = 28;
+  burnDim.enemies[0].statuses.burn = 4;
+  burnDim.enemies[0].intent = { kind: 'defend', value: 6, label: 'Sink' };
+  endPlayerTurn(burnDim);
+  eq(burnDim.enemies[0].hp, 24, 'DIM Burn tick: 4 stacks deal 4');
+  const koi = testCombat('zone-koi', ['Drowned Mask']);
+  koi.player.light = 54;
+  koi.enemies[0].statuses.soaked = 2;
+  eq(computeDamage(koi, 13, koi.enemies[0], { koi: true }), 23, 'BLAZE koi vs Soaked: 13 -> 23');
+  koi.player.light = 20;
+  eq(computeDamage(koi, 13, koi.enemies[0], { koi: true }), 19, 'DIM koi vs Soaked: 13 -> 19');
+  koi.enemies[0].statuses.soaked = 0;
+  koi.player.light = 54;
+  eq(computeDamage(koi, 13, koi.enemies[0], { koi: true }), 16, 'BLAZE koi dry: 13 -> 16');
+  const stagedIntents = [
+    ['Drowned Mask', 'attack', 10, 'Grasp'],
+    ['River Serpent', 'attack', 12, 'Serpent Bite'],
+    ['Kite Wraith', 'defend', 8, 'Soar'],
+    ['Bell Monk Spirit', 'heal', 6, 'Chant'],
+    ['Lantern Eater', 'attack', 9, 'Gulp'],
+  ];
+  for (const [name, kind, value, label] of stagedIntents) {
+    const def = enemyByName(name);
+    assert(def.moves.some((m) => m.kind === kind && m.value === value && m.label === label), `intent "${label}" is a real ${name} move`);
+  }
+  const coverFoes = [
+    { alive: true, intent: { kind: 'attack', value: 10, label: 'Grasp' } },
+    { alive: true, intent: { kind: 'attack', value: 12, label: 'Serpent Bite' } },
+    { alive: true, intent: { kind: 'defend', value: 8, label: 'Soar' } },
+  ];
+  eq(incomingDamage(coverFoes), 22, 'preview strip incoming sums attack intents');
+  eq(endTurnDamage(coverFoes, 8), 14, 'preview strip lose = incoming - Ward');
+  eq(cardDeltaBadge(cardByName('Blazing Lantern')), '🔥 Burn +3', 'delta badge: Blazing Lantern');
+  eq(cardDeltaBadge(cardByName('Koi Splash')), '💧 Soaked +2', 'delta badge: Koi Splash');
+  eq(cardDeltaBadge(cardByName('Moonlit Mend')), '☀ +7 Light', 'delta badge: Moonlit Mend');
+  eq(cardDeltaBadge(cardByName('Eternal Flame')), '🔥 Burn +2/turn', 'delta badge: Eternal Flame');
+  eq(cardDeltaBadge(upgradedCopy(freshCardInstance(cardByName('Pole Jab')))), '⚔ 9', 'delta badge: Pole Jab+');
 }
 
 // --- 6. Powers persist + upgrades change numbers --------------------------------
